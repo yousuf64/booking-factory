@@ -1,17 +1,23 @@
-# Runs one factory role (coder or reviewer) for one thread, then starts the next stage.
-# Always started by repository_dispatch, so it runs in main's context and every role
-# finds its own session in one cache scope (see .factory/contract.md).
+# Runs one factory role (coder or reviewer) once for one thread.
+#
+# Approach B: this workflow never decides what happens next. The agent writes to GitHub
+# under its role's own bot identity (push, PR, review); the router reacts to those events.
+# After the agent finishes, this workflow only checks the facts, flags stops for a person,
+# and records the run (see .factory/contract.md).
+#
+# Always started by repository_dispatch from the router, so it runs in main's context and
+# each role finds its own session in one cache scope.
 name: Factory agent
-run-name: "${{ github.event.client_payload.role }} · #${{ github.event.client_payload.thread }} · r${{ github.event.client_payload.round }}"
+run-name: "${{ github.event.client_payload.role }} · #${{ github.event.client_payload.thread }} · r${{ github.event.client_payload.round }}${{ github.event.client_payload.trigger == 'ci_failed' && ' · ci-fix' || '' }}"
 
 on:
   repository_dispatch:
     types: [factory-agent]
 
 permissions:
-  contents: write
-  issues: write
-  pull-requests: write
+  contents: read       # agents push with their own app token, not this one
+  issues: write        # the needs-human label and fallback comment
+  pull-requests: read
   actions: read
   id-token: write
 
@@ -31,6 +37,9 @@ jobs:
       ROUND: ${{ github.event.client_payload.round }}
       TRIGGER: ${{ github.event.client_payload.trigger }}
       NOTE: ${{ github.event.client_payload.note }}
+      WANT_SHA: ${{ github.event.client_payload.sha }}
+      CI_RUN: ${{ github.event.client_payload.ci_run }}
+      ROUTE_RUN: ${{ github.event.client_payload.route_run }}
       REPO: ${{ github.repository }}
     steps:
       - name: Validate payload
@@ -39,137 +48,176 @@ jobs:
           [[ "$THREAD" =~ ^[0-9]+$ && "$ROUND" =~ ^[0-9]+$ ]] || { echo "::error::bad thread/round"; exit 1; }
           echo "STARTED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
 
-      - name: Find branch and PR
-        id: pr
+      # ── Identity ────────────────────────────────────────────────────────────
+      - name: Create role token
+        id: app
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ github.event.client_payload.role == 'coder' && vars.FACTORY_CODER_APP_ID || vars.FACTORY_REVIEWER_APP_ID }}
+          private-key: ${{ github.event.client_payload.role == 'coder' && secrets.FACTORY_CODER_PRIVATE_KEY || secrets.FACTORY_REVIEWER_PRIVATE_KEY }}
+
+      - name: Bot identity
+        id: bot
         env:
           GH_TOKEN: ${{ github.token }}
+          SLUG: ${{ steps.app.outputs.app-slug }}
+        run: |
+          LOGIN="${SLUG}[bot]"
+          ID=$(gh api "users/${LOGIN}" --jq .id)
+          echo "login=$LOGIN" >> "$GITHUB_OUTPUT"
+          echo "id=$ID" >> "$GITHUB_OUTPUT"
+          echo "acting as $LOGIN ($ID)"
+
+      # ── Before: what GitHub looks like now ──────────────────────────────────
+      - name: Snapshot before
+        id: before
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BOT: ${{ steps.bot.outputs.login }}
         run: |
           BR="factory/$THREAD"
           PR=$(gh pr list --repo "$REPO" --head "$BR" --state open --json number --jq '.[0].number // empty')
-          if gh api "repos/$REPO/branches/$BR" --silent 2>/dev/null; then REF="$BR"; else REF=main; fi
-          echo "number=${PR:-0}" >> "$GITHUB_OUTPUT"
-          echo "ref=$REF" >> "$GITHUB_OUTPUT"
-          if [ "$ROLE" = reviewer ] && [ -z "$PR" ]; then echo "::error::reviewer started but no open PR for $BR"; exit 1; fi
+          HEAD=$(gh api "repos/$REPO/branches/$BR" --jq .commit.sha 2>/dev/null || true)
+          LAST_REVIEW=0
+          if [ -n "$PR" ]; then
+            LAST_REVIEW=$(gh api "repos/$REPO/pulls/$PR/reviews?per_page=100" --jq "[.[] | select(.user.login==\"$BOT\") | .id] | max // 0")
+          fi
+          SKIP=false
+          if [ "$ROLE" = reviewer ]; then
+            if [ -z "$PR" ]; then echo "::warning::no open PR for $BR"; SKIP=true; fi
+            if [ -n "$WANT_SHA" ] && [ "$WANT_SHA" != "$HEAD" ]; then echo "::warning::stale: asked to review $WANT_SHA but head is $HEAD"; SKIP=true; fi
+          fi
+          REF=main; [ -n "$HEAD" ] && REF="$BR"
+          { echo "pr=${PR:-0}"; echo "head=${HEAD}"; echo "last_review=$LAST_REVIEW"; echo "ref=$REF"; echo "skip=$SKIP"; } >> "$GITHUB_OUTPUT"
+          echo "PR ${PR:-none} · head ${HEAD:-none} · ref $REF · skip $SKIP"
 
       - uses: actions/checkout@v4
+        if: steps.before.outputs.skip != 'true'
         with:
-          ref: ${{ steps.pr.outputs.ref }}
+          ref: ${{ steps.before.outputs.ref }}
           fetch-depth: 0
 
-      # Role prompt, tools, limits and factory config always come from main, never from the
-      # checked-out PR branch: the coder writes that branch and must not be able to change
-      # its own (or the reviewer's) prompt, tools or limits.
-      - name: Read role config (from main)
+      # ── Role definition: always from main ───────────────────────────────────
+      # The coder writes the PR branch, so the role's prompt, tools, hooks and limits must
+      # never come from it. --agents also takes precedence over the branch's .claude/agents/.
+      - name: Read role from main
         id: role
+        if: steps.before.outputs.skip != 'true'
         run: |
           git fetch --quiet origin main
-          git show origin/main:".claude/agents/$ROLE.md" > "$RUNNER_TEMP/role.md"
-          git show origin/main:.factory/config.yml > "$RUNNER_TEMP/config.yml"
-          awk 'NR==1 && /^---$/ {fm=1; next} fm && /^---$/ {exit} fm' "$RUNNER_TEMP/role.md" > "$RUNNER_TEMP/role-fm.yml"
-          awk 'BEGIN{n=0} /^---$/ && n<2 {n++; next} n>=2' "$RUNNER_TEMP/role.md" > "$RUNNER_TEMP/role-body.md"
-          FM="$RUNNER_TEMP/role-fm.yml"
-          MODEL=$(yq '.factory.model' "$FM")
-          MAXT=$(yq '.factory.max_turns' "$FM")
-          PW=$(yq '.factory.playwright // false' "$FM")
-          TOOLS=$(yq '.factory.allowed_tools | join(",")' "$FM")
-          SCHEMA=$(yq -o=json -I=0 '.factory.output_schema' "$FM")
-          MAXR=$(yq '.review.max_rounds' "$RUNNER_TEMP/config.yml")
-          for v in MODEL MAXT TOOLS SCHEMA MAXR; do
+          D="$RUNNER_TEMP/factory"; mkdir -p "$D/hooks"
+          git show origin/main:".claude/agents/$ROLE.md" > "$D/role.md"
+          git show origin/main:.factory/config.yml > "$D/config.yml"
+          git show origin/main:.factory/hooks/guard.sh > "$D/hooks/guard.sh"; chmod +x "$D/hooks/guard.sh"
+          awk 'NR==1 && /^---$/ {fm=1; next} fm && /^---$/ {exit} fm' "$D/role.md" > "$D/fm.yml"
+          awk 'BEGIN{n=0} /^---$/ && n<2 {n++; next} n>=2' "$D/role.md" > "$D/body.md"
+
+          MAXT=$(yq '.maxTurns' "$D/fm.yml")
+          PW=$(yq '.factory.playwright // false' "$D/fm.yml")
+          ALLOW=$(yq '.factory.allow | join(",")' "$D/fm.yml")
+          SCHEMA=$(yq -o=json -I=0 '.factory.output_schema' "$D/fm.yml")
+          MAXR=$(yq '.review.max_rounds' "$D/config.yml")
+
+          # Agent definition for --agents: native fields, guard hook pointed at main's copy.
+          yq -o=json '{"description": .description, "model": .model, "tools": (.tools | split(", ")), "hooks": .hooks}' "$D/fm.yml" \
+            | jq --rawfile prompt "$D/body.md" --arg role "$ROLE" --arg guard "$D/hooks/guard.sh" \
+                 'walk(if type == "string" then sub("\\$CLAUDE_PROJECT_DIR/\\.factory/hooks/guard\\.sh"; $guard) else . end)
+                  | {($role): (. + {prompt: $prompt})}' > "$D/agents.json"
+
+          for v in MAXT ALLOW SCHEMA MAXR; do
             val="${!v}"; if [ -z "$val" ] || [ "$val" = null ]; then echo "::error::'$v' missing in role config for $ROLE"; exit 1; fi
           done
-          {
-            echo "model=$MODEL"; echo "max_turns=$MAXT"; echo "playwright=$PW"
-            echo "tools=$TOOLS"; echo "schema=$SCHEMA"; echo "max_rounds=$MAXR"
-          } >> "$GITHUB_OUTPUT"
-          echo "role $ROLE: model $MODEL · max turns $MAXT · playwright $PW · max rounds $MAXR"
-          echo "tools: $TOOLS"
+          jq -e --arg r "$ROLE" '.[$r].tools | index("StructuredOutput")' "$D/agents.json" >/dev/null \
+            || { echo "::error::$ROLE tools must include StructuredOutput"; exit 1; }
+          { echo "dir=$D"; echo "max_turns=$MAXT"; echo "playwright=$PW"; echo "allow=$ALLOW"; echo "schema=$SCHEMA"; echo "max_rounds=$MAXR"; } >> "$GITHUB_OUTPUT"
+          echo "role $ROLE · max turns $MAXT · playwright $PW · max rounds $MAXR"
+          jq -c --arg r "$ROLE" '.[$r] | {model, tools, hooks: (.hooks | keys)}' "$D/agents.json"
 
       - uses: actions/setup-node@v4
+        if: steps.before.outputs.skip != 'true'
         with:
           node-version: 24
           cache: npm
 
       - run: npm ci
+        if: steps.before.outputs.skip != 'true'
 
       - name: Playwright browser
-        if: steps.role.outputs.playwright == 'true'
+        if: steps.before.outputs.skip != 'true' && steps.role.outputs.playwright == 'true'
         run: npx playwright install --with-deps chromium
 
-      - name: Stage label
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if [ "$ROLE" = coder ]; then
-            gh issue edit "$THREAD" --repo "$REPO" --add-label factory:stage/building --remove-label factory:ready || true
-          else
-            gh issue edit "$THREAD" --repo "$REPO" --add-label factory:stage/review --remove-label factory:stage/building || true
-          fi
-
+      # ── Session ─────────────────────────────────────────────────────────────
       - name: Restore session
         id: restore
+        if: steps.before.outputs.skip != 'true'
         uses: actions/cache/restore@v4
         with:
           path: ~/.claude/projects
           key: claude-session-${{ env.THREAD }}-${{ env.ROLE }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: claude-session-${{ env.THREAD }}-${{ env.ROLE }}-
 
-      - name: Build prompt and arguments
+      - name: Build context and arguments
         id: prep
+        if: steps.before.outputs.skip != 'true'
         env:
           MATCHED: ${{ steps.restore.outputs.cache-matched-key }}
-          PR_NUMBER: ${{ steps.pr.outputs.number }}
-          MODEL: ${{ steps.role.outputs.model }}
+          PR_NUMBER: ${{ steps.before.outputs.pr }}
+          HEAD: ${{ steps.before.outputs.head }}
+          D: ${{ steps.role.outputs.dir }}
           MAXT: ${{ steps.role.outputs.max_turns }}
-          TOOLS: ${{ steps.role.outputs.tools }}
+          ALLOW: ${{ steps.role.outputs.allow }}
           SCHEMA: ${{ steps.role.outputs.schema }}
           MAXR: ${{ steps.role.outputs.max_rounds }}
         run: |
           SID=$(cat ~/.claude/projects/.factory-session-id 2>/dev/null || true)
           if [ -n "$MATCHED" ] && [ -n "$SID" ]; then SESSION=resumed; else SESSION=fresh; SID=""; fi
 
-          ARGS="--model $MODEL --max-turns $MAXT --allowedTools \"$TOOLS\" --json-schema '$SCHEMA'"
+          ARGS="--agents $D/agents.json --agent $ROLE --max-turns $MAXT --allowedTools \"$ALLOW\" --json-schema '$SCHEMA'"
           [ -n "$SID" ] && ARGS="$ARGS --resume $SID"
 
-          BODY=$(cat "$RUNNER_TEMP/role-body.md")
-          D="EOF_$(openssl rand -hex 8)"
+          DL="EOF_$(openssl rand -hex 8)"
           {
             echo "session=$SESSION"
-            echo "max_rounds=$MAXR"
             echo "args=$ARGS"
-            echo "text<<$D"
-            echo "$BODY"
+            echo "text<<$DL"
+            echo "Do your role's work for this context."
             echo
             echo "## Context"
             echo "- repository: $REPO"
             echo "- thread (issue): #$THREAD"
             echo "- PR: $PR_NUMBER (0 = none yet)"
+            echo "- commit: ${WANT_SHA:-$HEAD}"
             echo "- round: $ROUND of max $MAXR"
             echo "- trigger: $TRIGGER"
+            [ -n "$CI_RUN" ] && echo "- failed CI run: $CI_RUN"
             echo "- session: $SESSION"
             if [ -n "$NOTE" ]; then
               echo "- Human instruction (from a repository collaborator):"
               printf '%s\n' "$NOTE" | sed 's/^/  > /'
             fi
-            echo "$D"
+            echo "$DL"
           } >> "$GITHUB_OUTPUT"
-          echo "Session: $SESSION · max rounds $MAXR · model $MODEL · max turns $MAXT"
+          echo "session $SESSION"
 
+      # ── The agent ───────────────────────────────────────────────────────────
       - name: Run Claude
         id: claude
+        if: steps.before.outputs.skip != 'true'
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          # Runs are started by repository_dispatch from our own workflows (GITHUB_TOKEN),
-          # so the actor is github-actions[bot]. Sending a dispatch needs repo write access.
+          github_token: ${{ steps.app.outputs.token }}
+          bot_name: ${{ steps.bot.outputs.login }}
+          bot_id: ${{ steps.bot.outputs.id }}
+          # Runs are started by repository_dispatch from the router (GITHUB_TOKEN), so the
+          # actor is github-actions[bot]. Sending a dispatch needs repo write access.
           allowed_bots: "github-actions,github-actions[bot]"
-          # Commit as claude[bot] so agent commits are told apart from people's and the Actions bot.
-          bot_name: "claude[bot]"
-          bot_id: "209825114"
           prompt: ${{ steps.prep.outputs.text }}
           claude_args: ${{ steps.prep.outputs.args }}
 
-      - name: Keep session id
-        if: always()
+      # ── After: save, check the facts, flag stops, record ────────────────────
+      - name: Save session id
+        if: always() && steps.before.outputs.skip != 'true'
         env:
           SID: ${{ steps.claude.outputs.session_id }}
         run: |
@@ -177,58 +225,166 @@ jobs:
           if [ -n "$SID" ]; then echo "$SID" > ~/.claude/projects/.factory-session-id; fi
 
       - name: Save session
-        if: always()
+        if: always() && steps.before.outputs.skip != 'true'
         uses: actions/cache/save@v4
         with:
           path: ~/.claude/projects
           key: claude-session-${{ env.THREAD }}-${{ env.ROLE }}-${{ github.run_id }}-${{ github.run_attempt }}
 
+      - name: Collect facts
+        id: facts
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BOT: ${{ steps.bot.outputs.login }}
+          HEAD_BEFORE: ${{ steps.before.outputs.head }}
+          LAST_REVIEW: ${{ steps.before.outputs.last_review }}
+        run: |
+          BR="factory/$THREAD"
+          PR=$(gh pr list --repo "$REPO" --head "$BR" --state open --json number --jq '.[0].number // empty')
+          HEAD=$(gh api "repos/$REPO/branches/$BR" --jq .commit.sha 2>/dev/null || true)
+          REVIEW='{}'
+          if [ -n "$PR" ]; then
+            REVIEW=$(gh api "repos/$REPO/pulls/$PR/reviews?per_page=100" \
+              --jq "[.[] | select(.user.login==\"$BOT\" and .id > ${LAST_REVIEW:-0})] | last // {} | {id, state, commit_id}")
+          fi
+          COMMENTED=false
+          for n in "$THREAD" $PR; do
+            c=$(gh api "repos/$REPO/issues/$n/comments?since=$STARTED_AT&per_page=100" --jq "[.[] | select(.user.login==\"$BOT\")] | length")
+            [ "${c:-0}" -gt 0 ] && COMMENTED=true
+          done
+          FILES=""
+          if [ -n "$HEAD" ] && [ "$HEAD" != "$HEAD_BEFORE" ]; then
+            BASE="${HEAD_BEFORE:-main}"
+            FILES=$(gh api "repos/$REPO/compare/$BASE...$HEAD" --jq '[.files[].filename] | join(" ")')
+            gh api "repos/$REPO/compare/$BASE...$HEAD" --jq '[.files[] | .patch // ""] | join("\n")' > "$RUNNER_TEMP/patch.txt"
+          fi
+          { echo "pr=${PR:-0}"; echo "head=$HEAD"; echo "review=$REVIEW"; echo "commented=$COMMENTED"; echo "files=$FILES"; } >> "$GITHUB_OUTPUT"
+          echo "PR ${PR:-none} · head ${HEAD_BEFORE:-none} → ${HEAD:-none} · review $REVIEW · commented $COMMENTED"
+          echo "files: ${FILES:-none}"
+
+      - name: Guard check
+        id: guard
+        if: always()
+        env:
+          FILES: ${{ steps.facts.outputs.files }}
+        run: |
+          BAD=""
+          for f in $FILES; do
+            case "$f" in
+              .factory/notes/*) ;;
+              .github/*|.claude/*|.factory/*|package.json|package-lock.json) BAD="$BAD $f" ;;
+            esac
+          done
+          if [ -f "$RUNNER_TEMP/patch.txt" ] && grep -E -q '^\+.*(ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-ant-[A-Za-z0-9_-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)' "$RUNNER_TEMP/patch.txt"; then
+            BAD="$BAD (possible secret in the diff)"
+          fi
+          echo "violations=${BAD# }" >> "$GITHUB_OUTPUT"
+          [ -z "$BAD" ] && echo "guard: clean" || echo "::warning::guard violation:$BAD"
+
+      - name: Classify outcome
+        id: outcome
+        if: always()
+        env:
+          SKIP: ${{ steps.before.outputs.skip }}
+          CLAUDE_OUTCOME: ${{ steps.claude.outcome }}
+          EXEC_FILE: ${{ steps.claude.outputs.execution_file }}
+          STRUCT: ${{ steps.claude.outputs.structured_output }}
+          HEAD_BEFORE: ${{ steps.before.outputs.head }}
+          HEAD_AFTER: ${{ steps.facts.outputs.head }}
+          PR_AFTER: ${{ steps.facts.outputs.pr }}
+          REVIEW: ${{ steps.facts.outputs.review }}
+          VIOLATIONS: ${{ steps.guard.outputs.violations }}
+        run: |
+          RES='{}'
+          if [ -n "$EXEC_FILE" ] && [ -f "$EXEC_FILE" ]; then
+            RES=$(jq -c '[.[] | select(.type=="result")][-1] // {}' "$EXEC_FILE")
+          fi
+          S="$STRUCT"; [ -z "$S" ] && S='{}'; jq -e . >/dev/null 2>&1 <<<"$S" || S='{}'
+          SUB=$(jq -r '.subtype // ""' <<<"$RES")
+          CLAIM=$(jq -r '.outcome // ""' <<<"$S")
+          RV="$REVIEW"; [ -z "$RV" ] && RV='{}'
+          REVIEW_STATE=$(jq -r '.state // ""' <<<"$RV")
+          REVIEW_SHA=$(jq -r '.commit_id // ""' <<<"$RV")
+          CHANGED=false; [ -n "$HEAD_AFTER" ] && [ "$HEAD_AFTER" != "$HEAD_BEFORE" ] && CHANGED=true
+
+          OUTCOME=ok; FAILURE=""; REASON=""
+          if [ "$SKIP" = true ]; then OUTCOME=skipped; REASON="stale or no PR"
+          elif [ -n "$VIOLATIONS" ]; then OUTCOME=stopped; FAILURE=guard_violation; REASON="changed protected files: $VIOLATIONS"
+          elif [ "$SUB" = error_max_turns ]; then OUTCOME=stopped; FAILURE=max_turns; REASON="ran out of turns"
+          elif [ "$CLAUDE_OUTCOME" != success ] || [ "$S" = '{}' ]; then OUTCOME=stopped; FAILURE=error; REASON="the agent run failed or returned no report"
+          elif [ "$ROLE" = coder ]; then
+            case "$CLAIM" in
+              blocked) OUTCOME=stopped; FAILURE=blocked; REASON=$(jq -r '.blocked_reason // "no reason given"' <<<"$S") ;;
+              pushed)
+                if [ "$CHANGED" != true ]; then OUTCOME=stopped; FAILURE=no_push; REASON="reported a push, but the branch head did not change"
+                elif [ "${PR_AFTER:-0}" = 0 ]; then OUTCOME=stopped; FAILURE=no_pr; REASON="pushed, but there is no open PR (CI only runs on PRs)"; fi ;;
+              no_change) ;;
+              *) OUTCOME=stopped; FAILURE=error; REASON="unknown outcome '$CLAIM'" ;;
+            esac
+          else
+            if [ -z "$REVIEW_STATE" ]; then OUTCOME=stopped; FAILURE=no_review; REASON="finished without submitting a review"
+            elif [ -n "$WANT_SHA" ] && [ "$REVIEW_SHA" != "$WANT_SHA" ]; then OUTCOME=stopped; FAILURE=no_review; REASON="reviewed $REVIEW_SHA instead of $WANT_SHA"; fi
+          fi
+          { echo "outcome=$OUTCOME"; echo "failure=$FAILURE"; echo "reason=$REASON"; echo "claim=$CLAIM"; echo "review_state=$REVIEW_STATE"
+            echo "turns=$(jq -r '.num_turns // 0' <<<"$RES")"; echo "duration=$(jq -r '((.duration_ms // 0) / 1000 | floor)' <<<"$RES")"
+            echo "struct=$(jq -c . <<<"$S")"; } >> "$GITHUB_OUTPUT"
+          echo "outcome $OUTCOME ${FAILURE:+($FAILURE: $REASON)}"
+
+      - name: Flag for a person
+        if: always() && steps.outcome.outputs.outcome == 'stopped'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FAILURE: ${{ steps.outcome.outputs.failure }}
+          REASON: ${{ steps.outcome.outputs.reason }}
+          COMMENTED: ${{ steps.facts.outputs.commented }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh issue edit "$THREAD" --repo "$REPO" --add-label factory:needs-human
+          if [ "$COMMENTED" = true ] && [ "$FAILURE" = blocked ]; then
+            echo "the agent explained itself on GitHub; label only"
+          else
+            gh issue comment "$THREAD" --repo "$REPO" --body "**Factory** · $ROLE round $ROUND stopped (\`$FAILURE\`): $REASON. A person needs to decide. Run: $RUN_URL"
+          fi
+
       - name: Run record
-        id: record
         if: always()
         env:
           EXEC_FILE: ${{ steps.claude.outputs.execution_file }}
-          STRUCT: ${{ steps.claude.outputs.structured_output }}
           SESSION: ${{ steps.prep.outputs.session }}
           SID: ${{ steps.claude.outputs.session_id }}
+          OUTCOME: ${{ steps.outcome.outputs.outcome }}
+          FAILURE: ${{ steps.outcome.outputs.failure }}
+          REASON: ${{ steps.outcome.outputs.reason }}
+          TURNS: ${{ steps.outcome.outputs.turns }}
+          DURATION: ${{ steps.outcome.outputs.duration }}
+          STRUCT: ${{ steps.outcome.outputs.struct }}
+          HEAD_BEFORE: ${{ steps.before.outputs.head }}
+          HEAD_AFTER: ${{ steps.facts.outputs.head }}
+          REVIEW: ${{ steps.facts.outputs.review }}
+          BOT: ${{ steps.bot.outputs.login }}
         run: |
           mkdir -p out
-          RES='{}'
-          if [ -n "$EXEC_FILE" ] && [ -f "$EXEC_FILE" ]; then
-            cp "$EXEC_FILE" out/trace.json
-            RES=$(jq -c '[.[] | select(.type=="result")][-1] // {}' "$EXEC_FILE")
-          fi
-          S="$STRUCT"; [ -z "$S" ] && S='{}'
-          jq -e . >/dev/null 2>&1 <<<"$S" || S='{}'
-          SUB=$(jq -r '.subtype // ""' <<<"$RES")
-          TURNS=$(jq -r '.num_turns // 0' <<<"$RES")
-          DUR=$(jq -r '((.duration_ms // 0) / 1000 | floor)' <<<"$RES")
-          RAW=$(jq -r '.outcome // .decision // ""' <<<"$S")
-          FAILURE=null
-          case "$RAW" in
-            pr_opened|pushed) OUTCOME=$RAW ;;
-            blocked) OUTCOME=blocked ;;
-            approve) OUTCOME=approved ;;
-            request_changes) OUTCOME=changes_requested ;;
-            escalate) OUTCOME=escalated ;;
-            *) OUTCOME=failed ;;
-          esac
-          if [ "$SUB" = "error_max_turns" ]; then OUTCOME=failed; FAILURE='"max_turns"';
-          elif [ "$OUTCOME" = failed ]; then FAILURE='"error"'; fi
-          jq -n --argjson thread "$THREAD" --arg role "$ROLE" --argjson round "$ROUND" \
-                --arg run_id "$GITHUB_RUN_ID" --arg trigger "$TRIGGER" --arg session "${SESSION:-fresh}" \
-                --arg session_id "$SID" --argjson turns "$TURNS" --argjson duration_s "$DUR" \
-                --arg outcome "$OUTCOME" --argjson failure "$FAILURE" --arg started_at "$STARTED_AT" \
-                --argjson structured "$S" \
-                '{v:0, thread:$thread, role:$role, round:$round, run_id:$run_id, trigger:$trigger,
-                  session:$session, session_id:$session_id, turns:$turns, duration_s:$duration_s,
-                  outcome:$outcome, failure:$failure, started_at:$started_at, structured:$structured}' > out/record.json
+          [ -n "$EXEC_FILE" ] && [ -f "$EXEC_FILE" ] && cp "$EXEC_FILE" out/trace.json
+          S="${STRUCT:-}"; [ -z "$S" ] && S='{}'
+          R="${REVIEW:-}"; [ -z "$R" ] && R='{}'
+          jq -n --argjson thread "$THREAD" --arg role "$ROLE" --argjson round "$ROUND" --arg run_id "$GITHUB_RUN_ID" \
+                --arg trigger "$TRIGGER" --arg route_run "$ROUTE_RUN" --arg bot "$BOT" \
+                --arg session "${SESSION:-none}" --arg session_id "$SID" \
+                --argjson turns "${TURNS:-0}" --argjson duration_s "${DURATION:-0}" \
+                --arg outcome "${OUTCOME:-stopped}" --arg failure "$FAILURE" --arg reason "$REASON" \
+                --arg head_before "$HEAD_BEFORE" --arg head_after "$HEAD_AFTER" --argjson review "$R" \
+                --arg started_at "$STARTED_AT" --argjson report "$S" \
+                '{v:1, thread:$thread, role:$role, round:$round, run_id:$run_id, trigger:$trigger, route_run:$route_run,
+                  bot:$bot, session:$session, session_id:$session_id, turns:$turns, duration_s:$duration_s,
+                  outcome:$outcome, failure:(if $failure == "" then null else $failure end), reason:$reason,
+                  facts:{head_before:$head_before, head_after:$head_after, review:$review},
+                  started_at:$started_at, report:$report}' > out/record.json
           cat out/record.json
-          echo "outcome=$OUTCOME" >> "$GITHUB_OUTPUT"
           {
-            echo "## $ROLE · #$THREAD · round $ROUND"
-            echo "- session: ${SESSION:-fresh} · turns: $TURNS · ${DUR}s"
-            echo "- outcome: **$OUTCOME**"
+            echo "## $ROLE · #$THREAD · round $ROUND (${TRIGGER})"
+            echo "- as \`$BOT\` · session ${SESSION:-none} · ${TURNS:-0} turns · ${DURATION:-0}s"
+            echo "- outcome: **${OUTCOME:-stopped}** ${FAILURE:+· $FAILURE: $REASON}"
             echo
             jq -r '.summary // ""' <<<"$S"
           } >> "$GITHUB_STEP_SUMMARY"
@@ -247,36 +403,3 @@ jobs:
           name: factory-trace-${{ env.THREAD }}-${{ env.ROLE }}-${{ github.run_id }}
           path: out/trace.json
           if-no-files-found: ignore
-
-      - name: Start next stage
-        if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
-          OUTCOME: ${{ steps.record.outputs.outcome }}
-          MAXR: ${{ steps.role.outputs.max_rounds }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          dispatch() {
-            gh api "repos/$REPO/dispatches" -f event_type=factory-agent \
-              -f "client_payload[role]=$1" -f "client_payload[thread]=$THREAD" \
-              -f "client_payload[round]=$2" -f "client_payload[trigger]=$3"
-            echo "→ dispatched $1 round $2 ($3)"
-          }
-          needs_human() {
-            gh issue edit "$THREAD" --repo "$REPO" --add-label factory:needs-human || true
-            gh issue comment "$THREAD" --repo "$REPO" --body "**Factory** · $ROLE round $ROUND stopped: $1. A person needs to decide. Run: $RUN_URL" || true
-            echo "→ needs human: $1"
-          }
-          MAXR=${MAXR:-3}
-          case "$ROLE:$OUTCOME" in
-            coder:pr_opened|coder:pushed) dispatch reviewer "$ROUND" coder_pushed ;;
-            reviewer:changes_requested)
-              if [ "$ROUND" -lt "$MAXR" ]; then dispatch coder "$((ROUND + 1))" changes_requested
-              else needs_human "still changes requested at the round limit"; fi ;;
-            reviewer:approved)
-              gh issue edit "$THREAD" --repo "$REPO" --remove-label factory:stage/review || true
-              echo "→ approved; waiting for a person to merge" ;;
-            reviewer:escalated) needs_human "the reviewer escalated (see the PR)" ;;
-            *:blocked) needs_human "the coder reported it is blocked" ;;
-            *) needs_human "the run failed ($OUTCOME)" ;;
-          esac

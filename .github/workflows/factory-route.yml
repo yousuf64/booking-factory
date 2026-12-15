@@ -1,10 +1,7 @@
-# Turns people's actions into factory agent runs. Agent-to-agent chaining is done by
-# factory-agent.yml itself, so this ignores events created by bots.
-#
-#   label factory:ready on an issue      → coder, round 1
-#   "Request changes" review on a PR     → coder, next round (review text as instruction)
-#   comment "/code …" on an issue or PR  → coder, with the comment as instruction
-#   comment "/review" on a PR            → reviewer
+# Factory router (approach B): turns GitHub events into factory actions.
+# The rules live in .factory/scripts/route.sh (one event table, see .factory/contract.md).
+# Agents never start each other: they push, open PRs and review under their own bot
+# identities, and this workflow decides what those events lead to.
 name: Factory router
 run-name: "route · ${{ github.event_name }} by ${{ github.actor }}"
 
@@ -15,77 +12,72 @@ on:
     types: [created]
   pull_request_review:
     types: [submitted]
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
 
 permissions:
   contents: write   # POST /dispatches
-  issues: read
+  issues: write     # stage labels and stop comments
   pull-requests: read
-  actions: read     # count earlier run records
+  actions: read     # count earlier CI-fix runs
 
 jobs:
   route:
-    if: github.event.sender.type != 'Bot'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
+      CODER_BOT: ${{ vars.FACTORY_CODER_BOT }}
+      REVIEWER_BOT: ${{ vars.FACTORY_REVIEWER_BOT }}
+      PAUSED: ${{ vars.FACTORY_PAUSED == 'true' }}
     steps:
+      # The rules always come from main (the default checkout for these events).
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: .factory
+
       - name: Decide
         id: decide
         run: |
-          E="$GITHUB_EVENT_PATH"
-          ROLE=""; THREAD=""; HEAD=""; TRIGGER=""; NOTE=""
-          case "$GITHUB_EVENT_NAME" in
-            issues)
-              [ "$(jq -r '.label.name' "$E")" = "factory:ready" ] || { echo "not factory:ready"; exit 0; }
-              ROLE=coder; THREAD=$(jq -r '.issue.number' "$E"); TRIGGER=ready ;;
-            pull_request_review)
-              [ "$(jq -r '.review.state' "$E")" = "changes_requested" ] || { echo "review is not changes_requested"; exit 0; }
-              ROLE=coder; TRIGGER=human_review
-              HEAD=$(jq -r '.pull_request.head.ref' "$E")
-              NOTE=$(jq -r '.review.body // ""' "$E") ;;
-            issue_comment)
-              case "$(jq -r '.comment.author_association' "$E")" in OWNER|MEMBER|COLLABORATOR) ;; *) echo "not a collaborator"; exit 0 ;; esac
-              BODY=$(jq -r '.comment.body' "$E")
-              case "$BODY" in
-                /code*) ROLE=coder; TRIGGER=comment; NOTE="${BODY#/code}" ;;
-                /review*) ROLE=reviewer; TRIGGER=comment ;;
-                *) echo "no factory command"; exit 0 ;;
-              esac
-              N=$(jq -r '.issue.number' "$E")
-              if [ -n "$(jq -r '.issue.pull_request // empty' "$E")" ]; then
-                HEAD=$(gh pr view "$N" --repo "$REPO" --json headRefName --jq .headRefName)
-              else
-                THREAD=$N
-              fi ;;
-          esac
-          if [ -n "$HEAD" ]; then
-            case "$HEAD" in factory/*) THREAD="${HEAD#factory/}" ;; *) echo "not a factory branch"; exit 0 ;; esac
-          fi
-          [[ "$THREAD" =~ ^[0-9]+$ ]] || { echo "no thread"; exit 0; }
+          export MAX_ROUNDS=$(yq '.review.max_rounds' .factory/config.yml)
+          export MAX_CI_FIXES=$(yq '.ci.max_fix_attempts // 2' .factory/config.yml)
+          D=$(bash .factory/scripts/route.sh)
+          echo "$D" | jq .
+          mkdir -p out; echo "$D" | jq --arg run "$GITHUB_RUN_ID" --arg event "$GITHUB_EVENT_NAME" \
+            --arg sender "${{ github.event.sender.login }}" '. + {route_run: $run, event: $event, sender: $sender}' > out/route.json
+          echo "thread=$(jq -r '.thread // ""' <<<"$D")" >> "$GITHUB_OUTPUT"
+          echo "action=$(jq -r .action <<<"$D")" >> "$GITHUB_OUTPUT"
 
-          if [ "$TRIGGER" = ready ]; then ROUND=1; else
-            DONE=$(gh api "repos/$REPO/actions/artifacts?per_page=100" \
-              --jq "[.artifacts[] | select(.name | startswith(\"factory-run-$THREAD-reviewer-\"))] | length")
-            ROUND=$((DONE + 1))
-          fi
-          D="EOF_$(openssl rand -hex 8)"
-          { echo "role=$ROLE"; echo "thread=$THREAD"; echo "round=$ROUND"; echo "trigger=$TRIGGER"
-            echo "note<<$D"; printf '%s\n' "$NOTE"; echo "$D"; } >> "$GITHUB_OUTPUT"
-          echo "→ $ROLE · #$THREAD · round $ROUND ($TRIGGER)"
-
-      - name: Dispatch
-        if: steps.decide.outputs.role != '' && vars.FACTORY_PAUSED != 'true'
-        env:
-          ROLE: ${{ steps.decide.outputs.role }}
-          THREAD: ${{ steps.decide.outputs.thread }}
-          ROUND: ${{ steps.decide.outputs.round }}
-          TRIGGER: ${{ steps.decide.outputs.trigger }}
-          NOTE: ${{ steps.decide.outputs.note }}
+      - name: Apply
+        if: steps.decide.outputs.action != 'skip'
         run: |
-          gh api "repos/$REPO/dispatches" -f event_type=factory-agent \
-            -f "client_payload[role]=$ROLE" -f "client_payload[thread]=$THREAD" \
-            -f "client_payload[round]=$ROUND" -f "client_payload[trigger]=$TRIGGER" \
-            -f "client_payload[note]=$NOTE"
-          echo "## Routed: $ROLE · #$THREAD · round $ROUND ($TRIGGER)" >> "$GITHUB_STEP_SUMMARY"
+          D=out/route.json
+          T=$(jq -r .thread $D)
+          for l in $(jq -r '.remove[]' $D); do gh issue edit "$T" --repo "$REPO" --remove-label "$l" >/dev/null 2>&1 || true; done
+          for l in $(jq -r '.add[]' $D); do gh issue edit "$T" --repo "$REPO" --add-label "$l"; done
+          C=$(jq -r '.comment // ""' $D); [ -n "$C" ] && gh issue comment "$T" --repo "$REPO" --body "$C"
+          if [ "$(jq -r .action $D)" = dispatch ]; then
+            gh api "repos/$REPO/dispatches" -f event_type=factory-agent \
+              -f "client_payload[role]=$(jq -r .role $D)" -f "client_payload[thread]=$T" \
+              -f "client_payload[round]=$(jq -r .round $D)" -f "client_payload[trigger]=$(jq -r .trigger $D)" \
+              -f "client_payload[sha]=$(jq -r '.sha // ""' $D)" -f "client_payload[ci_run]=$(jq -r '.ci_run // ""' $D)" \
+              -f "client_payload[note]=$(jq -r '.note // ""' $D)" -f "client_payload[route_run]=$GITHUB_RUN_ID"
+          fi
+          jq -r '"## Routed #\(.thread): \(.action) · \(.rule)\n\(.reason)" + (if .action == "dispatch" then "\n→ \(.role) · round \(.round) (\(.trigger))" else "" end)' $D >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Skipped
+        if: steps.decide.outputs.action == 'skip'
+        run: |
+          jq -r '"## Skipped: \(.rule)\n\(.reason)"' out/route.json >> "$GITHUB_STEP_SUMMARY"
+
+      # Every decision about a known ticket is recorded, including skips, so the console
+      # can show why something did (or didn't) happen.
+      - name: Upload decision record
+        if: steps.decide.outputs.thread != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: factory-route-${{ steps.decide.outputs.thread }}-${{ github.run_id }}
+          path: out/route.json

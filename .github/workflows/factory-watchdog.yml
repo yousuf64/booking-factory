@@ -1,0 +1,44 @@
+# Factory watchdog: catches agent runs that ended without flagging themselves, e.g.
+# cancelled, timed out, or lost before their post-run steps. Agent runs that stopped
+# normally already added factory:needs-human themselves; this only fills the gap.
+name: Factory watchdog
+run-name: "watchdog · ${{ github.event.workflow_run.display_title }}"
+
+on:
+  workflow_run:
+    workflows: [Factory agent]
+    types: [completed]
+
+permissions:
+  issues: write
+  actions: read
+
+jobs:
+  check:
+    if: contains(fromJSON('["failure","cancelled","timed_out","startup_failure"]'), github.event.workflow_run.conclusion)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      TITLE: ${{ github.event.workflow_run.display_title }}
+      CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      RUN_URL: ${{ github.event.workflow_run.html_url }}
+    steps:
+      - name: Flag the ticket if the run didn't
+        run: |
+          # Run names look like "coder · #12 · r2" (see the contract).
+          T=$(sed -nE 's/.*#([0-9]+).*/\1/p' <<<"$TITLE")
+          [ -n "$T" ] || { echo "no thread in '$TITLE'"; exit 0; }
+          RECORD=$(gh api "repos/$REPO/actions/runs/$RUN_ID/artifacts" --jq '[.artifacts[] | select(.name | startswith("factory-run-"))] | length')
+          LABELS=$(gh issue view "$T" --repo "$REPO" --json labels --jq '[.labels[].name] | join(",")')
+          if [ "$RECORD" -gt 0 ] && [[ ",$LABELS," == *",factory:needs-human,"* ]]; then
+            echo "the run recorded itself and flagged the ticket; nothing to do"; exit 0
+          fi
+          if [ "$RECORD" -gt 0 ]; then
+            echo "the run recorded an outcome; its own steps decided no flag was needed"; exit 0
+          fi
+          gh issue edit "$T" --repo "$REPO" --add-label factory:needs-human
+          gh issue comment "$T" --repo "$REPO" --body "**Factory watchdog** · the agent run \`$TITLE\` ended as \`$CONCLUSION\` before it could record or flag itself. A person needs to check: $RUN_URL"
+          echo "## Flagged #$T ($CONCLUSION, no run record)" >> "$GITHUB_STEP_SUMMARY"

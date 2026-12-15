@@ -1,110 +1,122 @@
-# Factory contract · v0
+# Factory contract · v1 (event-driven)
 
-The interface between the factory's workflows and the console. The console stores nothing, so it can only show what workflows leave in GitHub in these exact shapes. Change this file and both sides together.
+The interface between the factory's workflows, its agents and the console. The console stores nothing, so it can only show what the factory leaves in GitHub in these shapes. Change this file together with the workflows.
+
+## How work moves
+
+Agents never start each other and never decide what happens next. Each role does its work under **its own bot identity** (push, PR, review). The **router** (`.factory/scripts/route.sh`, run by `factory-route.yml`) turns GitHub events into the next action, using only facts: the event, who sent it, and GitHub state. The **agent workflow** (`factory-agent.yml`) runs one role once, checks the facts afterwards, flags stops for a person, and records the run.
+
+## Identities
+
+| Role | Bot login (repo variable) | Can |
+|---|---|---|
+| coder | `FACTORY_CODER_BOT` | push branches, open PRs, comment |
+| reviewer | `FACTORY_REVIEWER_BOT` | approve / request changes, comment; **cannot push** |
+| workflows | `github-actions[bot]` | labels, stop comments, dispatching agent runs |
+
+Setup: `docs/factory-setup.md`.
+
+## Event table (router)
+
+| Event | From | Condition | Action |
+|---|---|---|---|
+| issue labeled `factory:ready` | a person | | **coder** r1 (`ready`) |
+| CI completed **success** on `factory/<n>` | any | open PR, CI ran on the current head, no `needs-human`, not yet reviewed at that commit | **reviewer** (`ci_green`) for that commit |
+| CI completed **failure** on `factory/<n>` | coder commit | fewer than `ci.max_fix_attempts` CI-fix runs this round | **coder** same round (`ci_failed`) |
+| CI completed **failure** | coder commit | limit reached | `needs-human` + comment |
+| CI completed **failure** | a person's commit | | nothing (a person is working) |
+| review **changes requested** | reviewer bot | changes requested < `review.max_rounds` | **coder** next round (`changes_requested`) |
+| review **changes requested** | reviewer bot | at the round limit | `needs-human` + comment |
+| review **approved** | reviewer bot | | label `factory:approved`; a person merges |
+| review **changes requested** | a person | | **coder** next round (`human_review`, review text as instruction) |
+| comment `/code …` | collaborator | | **coder** (`comment`, comment as instruction) |
+| comment `/review` | collaborator | open PR | **reviewer** (`comment`) at the PR head |
+
+**Round** = number of "changes requested" reviews by the reviewer bot on the PR, plus 1.
+`FACTORY_PAUSED=true` (repo variable) turns every action into a skip.
 
 ## Labels
 
 | Label | Meaning | Set by |
 |---|---|---|
-| `factory:ready` | Ticket may be picked up by the coder | person (later: planner) |
-| `factory:stage/building` | Coder is working on it | coder |
-| `factory:stage/review` | PR is waiting for or in review | coder |
-| `factory:needs-human` | Agents stopped; a person must decide | reviewer at the round limit |
+| `factory:ready` | Pick this up | a person |
+| `factory:stage/building` | Coder is (or is about to be) working | router |
+| `factory:stage/review` | Reviewer is (or is about to be) reviewing | router |
+| `factory:approved` | Reviewer approved; waiting for a person to merge | router |
+| `factory:needs-human` | Agents stopped; a person must decide | router, agent workflow, watchdog |
 | `factory:done` | Merged | person / merge |
+
+Agents never set labels.
 
 ## Branches and PRs
 
-- Branch: `factory/<issue>`, e.g. `factory/12`.
-- PR body contains `Closes #<issue>` and an **Assumptions** section.
-- The thread number for a ticket is the **issue number**, also for runs on its PR.
+- Branch `factory/<issue>`; the thread number is the issue number, also for its PR.
+- PR body contains `Closes #<issue>` and the sections **Summary**, **Assumptions**, **Tests**.
+- Reviews by the reviewer bot start with `**Reviewer · round <n>**`; a final-round request for changes adds a **For a person** section.
 
-## Run name
-
-Every agent run sets `run-name` to:
+## Agent run name
 
 ```
-<role> · #<thread> · r<round>
+<role> · #<thread> · r<round>[ · ci-fix]
 ```
 
-`role` is `coder` or `reviewer`. `round` starts at 1.
+## Router decision record (artifact)
 
-## Run record (artifact)
-
-Name: `factory-run-<thread>-<role>-<run_id>` · file `record.json`:
+Name `factory-route-<thread>-<run_id>` · `route.json`:
 
 ```json
-{
-  "v": 0,
-  "thread": 12,
-  "role": "coder",
-  "round": 2,
-  "run_id": "49552924692",
-  "trigger": "review_changes_requested",
-  "session": "resumed",
-  "session_id": "9cbc67f8-…",
-  "turns": 22,
-  "duration_s": 460,
-  "outcome": "pushed",
-  "failure": null,
-  "started_at": "2026-12-15T10:34:00Z"
-}
+{ "action": "dispatch", "rule": "ci_green", "reason": "CI green on a coder commit",
+  "thread": "12", "role": "reviewer", "round": "2", "trigger": "ci_green", "sha": "e1f2a3b…",
+  "add": ["factory:stage/review"], "remove": ["factory:stage/building"],
+  "route_run": "4955…", "event": "workflow_run", "sender": "…" }
 ```
 
-- `session`: `fresh` | `resumed`
-- `outcome`: `pushed` | `pr_opened` | `blocked` | `approved` | `changes_requested` | `escalated` | `failed`
-- `structured`: the role's structured output (coder: `outcome`, `pr_number`, `summary`; reviewer: `decision`, `blocking`, `summary`)
-- `failure`: `null` | `max_turns` | `tests_failed` | `plan_limit` | `timeout` | `auth` | `error`
+`action` is `dispatch`, `label` or `skip`. Skips about a known ticket are recorded too.
+
+## Agent run record (artifact)
+
+Name `factory-run-<thread>-<role>-<run_id>` · `record.json`:
+
+```json
+{ "v": 1, "thread": 12, "role": "coder", "round": 2, "run_id": "…", "trigger": "changes_requested",
+  "route_run": "…", "bot": "…[bot]", "session": "resumed", "session_id": "…",
+  "turns": 22, "duration_s": 460,
+  "outcome": "ok", "failure": null, "reason": "",
+  "facts": { "head_before": "…", "head_after": "…", "review": { "id": 1, "state": "APPROVED", "commit_id": "…" } },
+  "started_at": "…", "report": { "outcome": "pushed", "summary": "…" } }
+```
+
+- `outcome`: `ok` | `stopped` | `skipped` (stale commit or no PR)
+- `failure` (when stopped): `blocked` | `no_push` | `no_pr` | `no_review` | `guard_violation` | `max_turns` | `error`
+- `report`: the agent's structured output (coder: `outcome` pushed/no_change/blocked, `blocked_reason`, `summary`; reviewer: `blocking`, `summary`)
 
 ## Trace (artifact)
 
-Name: `factory-trace-<thread>-<role>-<run_id>` · file `trace.json` = the action's execution file.
+`factory-trace-<thread>-<role>-<run_id>` · `trace.json` = the action's execution file.
+
+## Roles
+
+One file per role, `.claude/agents/<role>.md`, usable as a local Claude Code subagent too. Native frontmatter fields (`model`, `tools`, `hooks`, `maxTurns`) are used as is; `factory:` holds what Claude Code has no field for (`allow` → `--allowedTools`, `playwright`, `output_schema` → `--json-schema`). The agent workflow reads role files, hooks and config **from `main` only** and runs the role with `--agents <file> --agent <role>`, which also takes precedence over the PR branch's `.claude/agents/`.
+
+`tools` must include `StructuredOutput`, or the run's report silently disappears.
 
 ## Sessions (Actions cache)
 
-- Path: `~/.claude/projects`
-- Key: `claude-session-<thread>-<role>-<run_id>`; restore by prefix `claude-session-<thread>-<role>-` (newest wins).
+- Path `~/.claude/projects`; key `claude-session-<thread>-<role>-<run_id>-<attempt>`, restored by prefix (newest wins).
 - Every agent run executes in `main`'s context (routed via `repository_dispatch`), so all sessions share one cache scope.
 
 ## Notes
 
-`.factory/notes/<issue>.md`, written by the coder before it finishes. The reviewer does not push; its findings live in its PR review comments, headed `**Reviewer · round <n> · …**`.
+`.factory/notes/<issue>.md`, written by the coder (Decisions / Open / Next). The reviewer's findings live in its reviews.
 
-Format:
+## Safety nets
 
-```md
-# #12 · <ticket title>
+- **Guard hook** (`.factory/hooks/guard.sh`, PreToolUse on Edit/Write): blocks edits to `.github/`, `.claude/`, `.factory/` (except notes) and the dependency files.
+- **Guard check** after every run: the same rule on the final diff, plus a secret scan. A violation stops the ticket.
+- **Fact check** after every run: the agent's report against GitHub (pushed → head changed and a PR exists; reviewed → a review by the reviewer bot on the requested commit).
+- **Watchdog** (`factory-watchdog.yml`): agent runs that failed or were cancelled without recording themselves → `needs-human`.
 
-## Decisions
-- …
+## Known limits (v1)
 
-## Open
-- …
-
-## Next
-- …
-```
-
-## Known limits (v0)
-
-- One agent runs per thread at a time (concurrency group `factory-thread-<n>`). GitHub keeps only one *pending* run per group: a third request cancels the pending one, and a cancelled run leaves no record. Don't send `/code` or `/review` to a thread while an agent is busy on it.
-- The `GH_TOKEN` env var is set only on steps that call `gh` themselves, never on the Claude step, so the agent pushes as `claude[bot]` (which triggers CI).
-
-## Roles
-
-Each role is one file, `.claude/agents/<role>.md`. The Markdown body is the role's prompt; the frontmatter's `factory:` block is its configuration:
-
-```yaml
-factory:
-  model: claude-opus-5-5
-  max_turns: 60
-  playwright: true            # install a browser before the run
-  allowed_tools: [Read, Edit, "Bash(npm:*)", …]
-  output_schema: { type: object, properties: { … }, required: [ … ] }
-```
-
-The same file works as a local Claude Code subagent (which ignores the `factory:` block). The agent workflow reads role files and `.factory/config.yml` **from `main` only**, never from the PR branch, so an agent cannot change its own or another role's prompt, tools or limits.
-
-## Controls
-
-- Repo variable `FACTORY_PAUSED=true` stops all new agent runs.
-- Factory-wide limits live in `.factory/config.yml`; per-role limits in the role's frontmatter.
+- One agent per thread at a time (concurrency group `factory-thread-<n>`). GitHub keeps one *pending* run per group; a third request cancels the pending one (the watchdog then flags it).
+- No reconciler yet: a ticket that stalls without a failed run (e.g. a lost dispatch) needs a person to re-trigger it (`/code` or `/review`).

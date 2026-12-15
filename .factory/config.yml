@@ -1,5 +1,6 @@
-# Factory-wide settings read by the agent workflow (always from main).
-# Per-role settings (model, max turns, allowed tools, output schema) live in each
-# role's frontmatter under `factory:` in .claude/agents/<role>.md.
+# Factory-wide settings, read by the router and the agent workflow (always from main).
+# Per-role settings live in each role's frontmatter in .claude/agents/<role>.md.
 review:
-  max_rounds: 3          # after this many review rounds without approval → factory:needs-human
+  max_rounds: 3          # changes requested this many times by the reviewer → factory:needs-human
+ci:
+  max_fix_attempts: 2    # coder CI-fix runs per round before → factory:needs-human
