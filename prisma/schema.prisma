@@ -1,0 +1,22 @@
+// Booking app schema. Data access goes through lib/repo only (ADR-002).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Booking {
+  id        Int      @id @default(autoincrement())
+  guestName String
+  room      String
+  startsAt  DateTime
+  endsAt    DateTime
+  status    String   @default("confirmed") // "confirmed" | "cancelled"
+  createdAt DateTime @default(now())
+
+  @@index([room, startsAt])
+}
