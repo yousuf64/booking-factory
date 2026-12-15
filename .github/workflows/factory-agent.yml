@@ -139,6 +139,9 @@ jobs:
           # Runs are started by repository_dispatch from our own workflows (GITHUB_TOKEN),
           # so the actor is github-actions[bot]. Sending a dispatch needs repo write access.
           allowed_bots: "github-actions,github-actions[bot]"
+          # Commit as claude[bot] so agent commits are told apart from people's and the Actions bot.
+          bot_name: "claude[bot]"
+          bot_id: "209825114"
           prompt: ${{ steps.prep.outputs.text }}
           claude_args: ${{ steps.prep.outputs.args }}
 
