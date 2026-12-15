@@ -89,7 +89,22 @@ Format:
 - One agent runs per thread at a time (concurrency group `factory-thread-<n>`). GitHub keeps only one *pending* run per group: a third request cancels the pending one, and a cancelled run leaves no record. Don't send `/code` or `/review` to a thread while an agent is busy on it.
 - The `GH_TOKEN` env var is set only on steps that call `gh` themselves, never on the Claude step, so the agent pushes as `claude[bot]` (which triggers CI).
 
+## Roles
+
+Each role is one file, `.claude/agents/<role>.md`. The Markdown body is the role's prompt; the frontmatter's `factory:` block is its configuration:
+
+```yaml
+factory:
+  model: claude-opus-5-5
+  max_turns: 60
+  playwright: true            # install a browser before the run
+  allowed_tools: [Read, Edit, "Bash(npm:*)", …]
+  output_schema: { type: object, properties: { … }, required: [ … ] }
+```
+
+The same file works as a local Claude Code subagent (which ignores the `factory:` block). The agent workflow reads role files and `.factory/config.yml` **from `main` only**, never from the PR branch, so an agent cannot change its own or another role's prompt, tools or limits.
+
 ## Controls
 
 - Repo variable `FACTORY_PAUSED=true` stops all new agent runs.
-- Limits live in `.factory/config.yml`.
+- Factory-wide limits live in `.factory/config.yml`; per-role limits in the role's frontmatter.

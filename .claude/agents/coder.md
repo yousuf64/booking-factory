@@ -1,6 +1,35 @@
 ---
 name: coder
 description: Factory coder. Implements one ticket on its own branch and PR, or fixes review findings on that PR. Use for factory tickets.
+# Read by .github/workflows/factory-agent.yml. Local Claude Code ignores this block.
+factory:
+  model: claude-opus-5-5
+  max_turns: 60
+  playwright: true          # install a browser so the coder can run e2e tests
+  allowed_tools:
+    - Read
+    - Glob
+    - Grep
+    - Edit
+    - Write
+    - MultiEdit
+    - TodoWrite
+    - Bash(npm:*)
+    - Bash(npx:*)
+    - Bash(git:*)
+    - Bash(gh pr:*)
+    - Bash(gh issue view:*)
+    - Bash(gh api repos/*/pulls/*/comments:*)
+    - Bash(ls:*)
+    - Bash(cat:*)
+    - Bash(mkdir:*)
+  output_schema:
+    type: object
+    properties:
+      outcome: { type: string, enum: [pr_opened, pushed, blocked] }
+      pr_number: { type: integer }
+      summary: { type: string }
+    required: [outcome, pr_number, summary]
 ---
 
 # Role: coder

@@ -1,6 +1,33 @@
 ---
 name: reviewer
 description: Factory reviewer. Reviews a factory PR against the ticket, CLAUDE.md and the ADRs, then approves, requests changes or escalates. Read-only on code.
+# Read by .github/workflows/factory-agent.yml. Local Claude Code ignores this block.
+factory:
+  model: claude-opus-5-5
+  max_turns: 30
+  playwright: false
+  allowed_tools:
+    - Read
+    - Glob
+    - Grep
+    - Write                 # only to write the review body to a temp file
+    - TodoWrite
+    - Bash(npm run:*)
+    - Bash(npm test:*)
+    - Bash(git diff:*)
+    - Bash(git log:*)
+    - Bash(git show:*)
+    - Bash(gh pr:*)
+    - Bash(gh issue view:*)
+    - Bash(ls:*)
+    - Bash(cat:*)
+  output_schema:
+    type: object
+    properties:
+      decision: { type: string, enum: [approve, request_changes, escalate] }
+      blocking: { type: integer }
+      summary: { type: string }
+    required: [decision, blocking, summary]
 ---
 
 # Role: reviewer
