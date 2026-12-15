@@ -62,12 +62,25 @@ describe("bookings repository", () => {
     expect((await createBooking(input("Orchid", "09:00", "10:00"))).ok).toBe(true);
   });
 
-  it("lets only one of two simultaneous overlapping requests succeed", async () => {
-    const results = await Promise.all([
-      createBooking(input("Orchid", "09:00", "10:00", "A")),
-      createBooking(input("Orchid", "09:30", "10:30", "B")),
-    ]);
-    expect(results.filter((r) => r.ok)).toHaveLength(1);
-    expect(await db.booking.count()).toBe(1);
+  // Acceptance criterion 7: the overlap check and insert are one transaction, so two
+  // simultaneous requests can't both succeed. Repeat the race to rule out a lucky interleaving.
+  it("lets exactly one of two simultaneous overlapping requests succeed", async () => {
+    for (let i = 0; i < 20; i++) {
+      await db.booking.deleteMany();
+
+      const results = await Promise.all([
+        createBooking(input("Orchid", "09:00", "10:00", "A")),
+        createBooking(input("Orchid", "09:30", "10:30", "B")),
+      ]);
+
+      const winners = results.filter((r) => r.ok);
+      const losers = results.filter((r) => !r.ok);
+      expect(winners).toHaveLength(1);
+      expect(losers).toHaveLength(1);
+      const winner = winners[0];
+      if (!winner?.ok) throw new Error("expected a winner");
+      expect(losers[0]).toEqual({ ok: false, error: "overlap", conflictingId: winner.booking.id });
+      expect(await db.booking.count()).toBe(1);
+    }
   });
 });
