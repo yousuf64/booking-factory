@@ -85,7 +85,7 @@ case "$GITHUB_EVENT_NAME" in
         if [ "$AUTHOR" = "$CODER_BOT" ]; then WHO="a coder commit"; else WHO="a commit by $AUTHOR"; fi
         out dispatch ci_green "CI green on $WHO" \
           thread="$THREAD" role=reviewer round="$ROUND" trigger=ci_green sha="$SHA" \
-          add="factory:stage/review" remove="factory:stage/building"
+          add="factory:stage/review" remove="factory:stage/building,factory:approved"
         ;;
       failure|timed_out)
         [ "$AUTHOR" = "$CODER_BOT" ] || skip person_ci "CI red on a commit by $AUTHOR; a person is working on it"
@@ -93,7 +93,7 @@ case "$GITHUB_EVENT_NAME" in
         if [ "$FIXES" -lt "$MAX_CI_FIXES" ]; then
           out dispatch ci_red "CI red on a coder commit, fix attempt $((FIXES + 1)) of $MAX_CI_FIXES" \
             thread="$THREAD" role=coder round="$ROUND" trigger=ci_failed sha="$SHA" ci_run="$RUN_URL" \
-            add="factory:stage/building" remove="factory:stage/review"
+            add="factory:stage/building" remove="factory:stage/review,factory:approved"
         else
           out label ci_fix_limit "CI still red after $MAX_CI_FIXES fix attempts" \
             thread="$THREAD" add="factory:needs-human" remove="factory:stage/building" \
