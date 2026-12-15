@@ -30,9 +30,14 @@ is_person() { [ "$1" != "Bot" ]; }
 
 pr_for_branch() { gh pr list --repo "$REPO" --head "$1" --state open --json number,headRefOid --jq '.[0] // empty'; }
 labels_of() { gh issue view "$1" --repo "$REPO" --json labels --jq '[.labels[].name] | join(",")'; }
-changes_requested() { # number of "changes requested" reviews by the reviewer bot on a PR
+changes_requested() { # "changes requested" reviews by the reviewer bot (drives the round limit)
   gh api "repos/$REPO/pulls/$1/reviews?per_page=100" \
     --jq "[.[] | select(.user.login==\"$REVIEWER_BOT\" and .state==\"CHANGES_REQUESTED\")] | length"
+}
+round_of() { # current round = "changes requested" reviews by anyone (bot or person) + 1
+  local n
+  n=$(gh api "repos/$REPO/pulls/$1/reviews?per_page=100" --jq '[.[] | select(.state=="CHANGES_REQUESTED")] | length')
+  echo $(( n + 1 ))
 }
 reviewed_sha() { # has the reviewer bot already reviewed this commit?
   gh api "repos/$REPO/pulls/$1/reviews?per_page=100" \
@@ -73,7 +78,7 @@ case "$GITHUB_EVENT_NAME" in
     LABELS=$(labels_of "$THREAD")
     case ",$LABELS," in *",factory:needs-human,"*) skip needs_human "ticket is waiting for a person" ;; esac
     [ "$PAUSED" = true ] && skip paused "factory is paused"
-    ROUND=$(( $(changes_requested "$PR") + 1 ))
+    ROUND=$(round_of "$PR")
     case "$CONC" in
       success)
         [ "$(reviewed_sha "$PR" "$SHA")" = 0 ] || skip already_reviewed "reviewer already reviewed $SHA"
@@ -114,7 +119,7 @@ case "$GITHUB_EVENT_NAME" in
           CR=$(changes_requested "$PR")
           if [ "$CR" -lt "$MAX_ROUNDS" ]; then
             out dispatch reviewer_changes "changes requested by the reviewer, round $CR < $MAX_ROUNDS" \
-              thread="$THREAD" role=coder round="$((CR + 1))" trigger=changes_requested \
+              thread="$THREAD" role=coder round="$(round_of "$PR")" trigger=changes_requested \
               add="factory:stage/building" remove="factory:stage/review"
           else
             out label round_limit "changes still requested at the round limit ($MAX_ROUNDS)" \
@@ -126,9 +131,8 @@ case "$GITHUB_EVENT_NAME" in
     elif is_person "$(ev .sender.type)"; then
       case "$STATE" in
         changes_requested)
-          CR=$(changes_requested "$PR")
           out dispatch person_changes "changes requested by $SENDER" \
-            thread="$THREAD" role=coder round="$((CR + 1))" trigger=human_review note="$(ev '.review.body // ""')" \
+            thread="$THREAD" role=coder round="$(round_of "$PR")" trigger=human_review note="$(ev '.review.body // ""')" \
             add="factory:stage/building" remove="factory:stage/review,factory:needs-human,factory:approved" ;;
         *) skip none "review by $SENDER ($STATE) needs no agent" ;;
       esac
@@ -154,16 +158,16 @@ case "$GITHUB_EVENT_NAME" in
       PR_JSON=$(pr_for_branch "factory/$THREAD"); [ -n "$PR_JSON" ] && PR=$(jq -r .number <<<"$PR_JSON")
     fi
     [ "$PAUSED" = true ] && skip paused "factory is paused"
-    CR=0; [ -n "$PR" ] && CR=$(changes_requested "$PR")
+    RND=1; [ -n "$PR" ] && RND=$(round_of "$PR")
     if [ "$CMD" = code ]; then
       out dispatch command_code "/code by $(ev .sender.login)" \
-        thread="$THREAD" role=coder round="$((CR + 1))" trigger=comment note="${BODY#/code}" \
+        thread="$THREAD" role=coder round="$RND" trigger=comment note="${BODY#/code}" \
         add="factory:stage/building" remove="factory:needs-human,factory:approved"
     else
       [ -n "$PR" ] || skip none "/review but there is no open PR"
       SHA=$(gh pr view "$PR" --repo "$REPO" --json headRefOid --jq .headRefOid)
       out dispatch command_review "/review by $(ev .sender.login)" \
-        thread="$THREAD" role=reviewer round="$((CR + 1))" trigger=comment sha="$SHA" \
+        thread="$THREAD" role=reviewer round="$RND" trigger=comment sha="$SHA" \
         add="factory:stage/review" remove="factory:needs-human"
     fi
     ;;
