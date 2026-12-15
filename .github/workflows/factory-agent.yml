@@ -136,6 +136,9 @@ jobs:
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # Runs are started by repository_dispatch from our own workflows (GITHUB_TOKEN),
+          # so the actor is github-actions[bot]. Sending a dispatch needs repo write access.
+          allowed_bots: "github-actions,github-actions[bot]"
           prompt: ${{ steps.prep.outputs.text }}
           claude_args: ${{ steps.prep.outputs.args }}
 
