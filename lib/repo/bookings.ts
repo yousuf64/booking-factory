@@ -11,3 +11,10 @@ export async function listBookings() {
 export async function createBooking(input: BookingInput) {
   return db.booking.create({ data: input });
 }
+
+// Confirmed bookings in `room` that start after `now`. Unknown rooms count 0.
+export async function countUpcomingBookings(room: string, now: Date = new Date()) {
+  return db.booking.count({
+    where: { room, status: "confirmed", startsAt: { gt: now } },
+  });
+}
