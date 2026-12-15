@@ -78,6 +78,7 @@ jobs:
           BR="factory/$THREAD"
           PR=$(gh pr list --repo "$REPO" --head "$BR" --state open --json number --jq '.[0].number // empty')
           HEAD=$(gh api "repos/$REPO/branches/$BR" --jq .commit.sha 2>/dev/null || true)
+          [[ "$HEAD" =~ ^[0-9a-f]{40}$ ]] || HEAD=""   # gh prints the error body on 404
           LAST_REVIEW=0
           if [ -n "$PR" ]; then
             LAST_REVIEW=$(gh api "repos/$REPO/pulls/$PR/reviews?per_page=100" --jq "[.[] | select(.user.login==\"$BOT\") | .id] | max // 0")
@@ -243,6 +244,7 @@ jobs:
           BR="factory/$THREAD"
           PR=$(gh pr list --repo "$REPO" --head "$BR" --state open --json number --jq '.[0].number // empty')
           HEAD=$(gh api "repos/$REPO/branches/$BR" --jq .commit.sha 2>/dev/null || true)
+          [[ "$HEAD" =~ ^[0-9a-f]{40}$ ]] || HEAD=""   # gh prints the error body on 404
           REVIEW='{}'
           if [ -n "$PR" ]; then
             REVIEW=$(gh api "repos/$REPO/pulls/$PR/reviews?per_page=100" \
