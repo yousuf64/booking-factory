@@ -51,7 +51,8 @@ Name: `factory-run-<thread>-<role>-<run_id>` · file `record.json`:
 ```
 
 - `session`: `fresh` | `resumed`
-- `outcome`: `pushed` | `pr_opened` | `approved` | `changes_requested` | `escalated` | `failed`
+- `outcome`: `pushed` | `pr_opened` | `blocked` | `approved` | `changes_requested` | `escalated` | `failed`
+- `structured`: the role's structured output (coder: `outcome`, `pr_number`, `summary`; reviewer: `decision`, `blocking`, `summary`)
 - `failure`: `null` | `max_turns` | `tests_failed` | `plan_limit` | `timeout` | `auth` | `error`
 
 ## Trace (artifact)
@@ -66,7 +67,9 @@ Name: `factory-trace-<thread>-<role>-<run_id>` · file `trace.json` = the action
 
 ## Notes
 
-`.factory/notes/<issue>.md`, written by every role before it finishes:
+`.factory/notes/<issue>.md`, written by the coder before it finishes. The reviewer does not push; its findings live in its PR review comments, headed `**Reviewer · round <n> · …**`.
+
+Format:
 
 ```md
 # #12 · <ticket title>
@@ -80,6 +83,11 @@ Name: `factory-trace-<thread>-<role>-<run_id>` · file `trace.json` = the action
 ## Next
 - …
 ```
+
+## Known limits (v0)
+
+- One agent runs per thread at a time (concurrency group `factory-thread-<n>`). GitHub keeps only one *pending* run per group: a third request cancels the pending one, and a cancelled run leaves no record. Don't send `/code` or `/review` to a thread while an agent is busy on it.
+- The `GH_TOKEN` env var is set only on steps that call `gh` themselves, never on the Claude step, so the agent pushes as `claude[bot]` (which triggers CI).
 
 ## Controls
 

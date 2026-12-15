@@ -1,0 +1,253 @@
+# Runs one factory role (coder or reviewer) for one thread, then starts the next stage.
+# Always started by repository_dispatch, so it runs in main's context and every role
+# finds its own session in one cache scope (see .factory/contract.md).
+name: Factory agent
+run-name: "${{ github.event.client_payload.role }} · #${{ github.event.client_payload.thread }} · r${{ github.event.client_payload.round }}"
+
+on:
+  repository_dispatch:
+    types: [factory-agent]
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+  actions: read
+  id-token: write
+
+concurrency:
+  # One agent at a time per thread; different threads run in parallel.
+  group: factory-thread-${{ github.event.client_payload.thread }}
+  cancel-in-progress: false
+
+jobs:
+  agent:
+    if: vars.FACTORY_PAUSED != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      ROLE: ${{ github.event.client_payload.role }}
+      THREAD: ${{ github.event.client_payload.thread }}
+      ROUND: ${{ github.event.client_payload.round }}
+      TRIGGER: ${{ github.event.client_payload.trigger }}
+      NOTE: ${{ github.event.client_payload.note }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Validate payload
+        run: |
+          case "$ROLE" in coder|reviewer) ;; *) echo "::error::unknown role '$ROLE'"; exit 1 ;; esac
+          [[ "$THREAD" =~ ^[0-9]+$ && "$ROUND" =~ ^[0-9]+$ ]] || { echo "::error::bad thread/round"; exit 1; }
+          echo "STARTED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
+
+      - name: Find branch and PR
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          BR="factory/$THREAD"
+          PR=$(gh pr list --repo "$REPO" --head "$BR" --state open --json number --jq '.[0].number // empty')
+          if gh api "repos/$REPO/branches/$BR" --silent 2>/dev/null; then REF="$BR"; else REF=main; fi
+          echo "number=${PR:-0}" >> "$GITHUB_OUTPUT"
+          echo "ref=$REF" >> "$GITHUB_OUTPUT"
+          if [ "$ROLE" = reviewer ] && [ -z "$PR" ]; then echo "::error::reviewer started but no open PR for $BR"; exit 1; fi
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.pr.outputs.ref }}
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Playwright browser (coder only)
+        if: env.ROLE == 'coder'
+        run: npx playwright install --with-deps chromium
+
+      - name: Stage label
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$ROLE" = coder ]; then
+            gh issue edit "$THREAD" --repo "$REPO" --add-label factory:stage/building --remove-label factory:ready || true
+          else
+            gh issue edit "$THREAD" --repo "$REPO" --add-label factory:stage/review --remove-label factory:stage/building || true
+          fi
+
+      - name: Restore session
+        id: restore
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.claude/projects
+          key: claude-session-${{ env.THREAD }}-${{ env.ROLE }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: claude-session-${{ env.THREAD }}-${{ env.ROLE }}-
+
+      - name: Build prompt and arguments
+        id: prep
+        env:
+          MATCHED: ${{ steps.restore.outputs.cache-matched-key }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+        run: |
+          SID=$(cat ~/.claude/projects/.factory-session-id 2>/dev/null || true)
+          if [ -n "$MATCHED" ] && [ -n "$SID" ]; then SESSION=resumed; else SESSION=fresh; SID=""; fi
+          MAXR=$(yq '.review.max_rounds' .factory/config.yml)
+          MAXT=$(yq ".roles.$ROLE.max_turns" .factory/config.yml)
+          MODEL=$(yq ".roles.$ROLE.model" .factory/config.yml)
+
+          if [ "$ROLE" = coder ]; then
+            TOOLS='Read,Glob,Grep,Edit,Write,MultiEdit,TodoWrite,Bash(npm:*),Bash(npx:*),Bash(git:*),Bash(gh pr:*),Bash(gh issue view:*),Bash(gh api repos/*/pulls/*/comments:*),Bash(ls:*),Bash(cat:*),Bash(mkdir:*)'
+            SCHEMA='{"type":"object","properties":{"outcome":{"type":"string","enum":["pr_opened","pushed","blocked"]},"pr_number":{"type":"integer"},"summary":{"type":"string"}},"required":["outcome","pr_number","summary"]}'
+          else
+            TOOLS='Read,Glob,Grep,Write,TodoWrite,Bash(npm run:*),Bash(npm test:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr:*),Bash(gh issue view:*),Bash(ls:*),Bash(cat:*)'
+            SCHEMA='{"type":"object","properties":{"decision":{"type":"string","enum":["approve","request_changes","escalate"]},"blocking":{"type":"integer"},"summary":{"type":"string"}},"required":["decision","blocking","summary"]}'
+          fi
+          ARGS="--model $MODEL --max-turns $MAXT --allowedTools \"$TOOLS\" --json-schema '$SCHEMA'"
+          [ -n "$SID" ] && ARGS="$ARGS --resume $SID"
+
+          BODY=$(awk 'BEGIN{n=0} /^---$/ && n<2 {n++; next} n>=2' ".claude/agents/$ROLE.md")
+          D="EOF_$(openssl rand -hex 8)"
+          {
+            echo "session=$SESSION"
+            echo "max_rounds=$MAXR"
+            echo "args=$ARGS"
+            echo "text<<$D"
+            echo "$BODY"
+            echo
+            echo "## Context"
+            echo "- repository: $REPO"
+            echo "- thread (issue): #$THREAD"
+            echo "- PR: $PR_NUMBER (0 = none yet)"
+            echo "- round: $ROUND of max $MAXR"
+            echo "- trigger: $TRIGGER"
+            echo "- session: $SESSION"
+            if [ -n "$NOTE" ]; then
+              echo "- Human instruction (from a repository collaborator):"
+              printf '%s\n' "$NOTE" | sed 's/^/  > /'
+            fi
+            echo "$D"
+          } >> "$GITHUB_OUTPUT"
+          echo "Session: $SESSION · max rounds $MAXR · model $MODEL · max turns $MAXT"
+
+      - name: Run Claude
+        id: claude
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: ${{ steps.prep.outputs.text }}
+          claude_args: ${{ steps.prep.outputs.args }}
+
+      - name: Keep session id
+        if: always()
+        env:
+          SID: ${{ steps.claude.outputs.session_id }}
+        run: |
+          mkdir -p ~/.claude/projects
+          if [ -n "$SID" ]; then echo "$SID" > ~/.claude/projects/.factory-session-id; fi
+
+      - name: Save session
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.claude/projects
+          key: claude-session-${{ env.THREAD }}-${{ env.ROLE }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Run record
+        id: record
+        if: always()
+        env:
+          EXEC_FILE: ${{ steps.claude.outputs.execution_file }}
+          STRUCT: ${{ steps.claude.outputs.structured_output }}
+          SESSION: ${{ steps.prep.outputs.session }}
+          SID: ${{ steps.claude.outputs.session_id }}
+        run: |
+          mkdir -p out
+          RES='{}'
+          if [ -n "$EXEC_FILE" ] && [ -f "$EXEC_FILE" ]; then
+            cp "$EXEC_FILE" out/trace.json
+            RES=$(jq -c '[.[] | select(.type=="result")][-1] // {}' "$EXEC_FILE")
+          fi
+          S="$STRUCT"; [ -z "$S" ] && S='{}'
+          jq -e . >/dev/null 2>&1 <<<"$S" || S='{}'
+          SUB=$(jq -r '.subtype // ""' <<<"$RES")
+          TURNS=$(jq -r '.num_turns // 0' <<<"$RES")
+          DUR=$(jq -r '((.duration_ms // 0) / 1000 | floor)' <<<"$RES")
+          RAW=$(jq -r '.outcome // .decision // ""' <<<"$S")
+          FAILURE=null
+          case "$RAW" in
+            pr_opened|pushed) OUTCOME=$RAW ;;
+            blocked) OUTCOME=blocked ;;
+            approve) OUTCOME=approved ;;
+            request_changes) OUTCOME=changes_requested ;;
+            escalate) OUTCOME=escalated ;;
+            *) OUTCOME=failed ;;
+          esac
+          if [ "$SUB" = "error_max_turns" ]; then OUTCOME=failed; FAILURE='"max_turns"';
+          elif [ "$OUTCOME" = failed ]; then FAILURE='"error"'; fi
+          jq -n --argjson thread "$THREAD" --arg role "$ROLE" --argjson round "$ROUND" \
+                --arg run_id "$GITHUB_RUN_ID" --arg trigger "$TRIGGER" --arg session "${SESSION:-fresh}" \
+                --arg session_id "$SID" --argjson turns "$TURNS" --argjson duration_s "$DUR" \
+                --arg outcome "$OUTCOME" --argjson failure "$FAILURE" --arg started_at "$STARTED_AT" \
+                --argjson structured "$S" \
+                '{v:0, thread:$thread, role:$role, round:$round, run_id:$run_id, trigger:$trigger,
+                  session:$session, session_id:$session_id, turns:$turns, duration_s:$duration_s,
+                  outcome:$outcome, failure:$failure, started_at:$started_at, structured:$structured}' > out/record.json
+          cat out/record.json
+          echo "outcome=$OUTCOME" >> "$GITHUB_OUTPUT"
+          {
+            echo "## $ROLE · #$THREAD · round $ROUND"
+            echo "- session: ${SESSION:-fresh} · turns: $TURNS · ${DUR}s"
+            echo "- outcome: **$OUTCOME**"
+            echo
+            jq -r '.summary // ""' <<<"$S"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload run record
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: factory-run-${{ env.THREAD }}-${{ env.ROLE }}-${{ github.run_id }}
+          path: out/record.json
+
+      - name: Upload trace
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: factory-trace-${{ env.THREAD }}-${{ env.ROLE }}-${{ github.run_id }}
+          path: out/trace.json
+          if-no-files-found: ignore
+
+      - name: Start next stage
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OUTCOME: ${{ steps.record.outputs.outcome }}
+          MAXR: ${{ steps.prep.outputs.max_rounds }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          dispatch() {
+            gh api "repos/$REPO/dispatches" -f event_type=factory-agent \
+              -f "client_payload[role]=$1" -f "client_payload[thread]=$THREAD" \
+              -f "client_payload[round]=$2" -f "client_payload[trigger]=$3"
+            echo "→ dispatched $1 round $2 ($3)"
+          }
+          needs_human() {
+            gh issue edit "$THREAD" --repo "$REPO" --add-label factory:needs-human || true
+            gh issue comment "$THREAD" --repo "$REPO" --body "**Factory** · $ROLE round $ROUND stopped: $1. A person needs to decide. Run: $RUN_URL" || true
+            echo "→ needs human: $1"
+          }
+          MAXR=${MAXR:-3}
+          case "$ROLE:$OUTCOME" in
+            coder:pr_opened|coder:pushed) dispatch reviewer "$ROUND" coder_pushed ;;
+            reviewer:changes_requested)
+              if [ "$ROUND" -lt "$MAXR" ]; then dispatch coder "$((ROUND + 1))" changes_requested
+              else needs_human "still changes requested at the round limit"; fi ;;
+            reviewer:approved)
+              gh issue edit "$THREAD" --repo "$REPO" --remove-label factory:stage/review || true
+              echo "→ approved; waiting for a person to merge" ;;
+            reviewer:escalated) needs_human "the reviewer escalated (see the PR)" ;;
+            *:blocked) needs_human "the coder reported it is blocked" ;;
+            *) needs_human "the run failed ($OUTCOME)" ;;
+          esac
