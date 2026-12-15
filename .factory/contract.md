@@ -87,7 +87,7 @@ Name `factory-run-<thread>-<role>-<run_id>` · `record.json`:
 ```
 
 - `outcome`: `ok` | `stopped` | `skipped` (stale commit or no PR)
-- `failure` (when stopped): `blocked` | `no_push` | `no_pr` | `no_review` | `guard_violation` | `max_turns` | `error`
+- `failure` (when stopped): `setup` | `blocked` | `no_push` | `no_pr` | `no_review` | `guard_violation` | `max_turns` | `error`
 - `report`: the agent's structured output (coder: `outcome` pushed/no_change/blocked, `blocked_reason`, `summary`; reviewer: `blocking`, `summary`)
 
 ## Trace (artifact)

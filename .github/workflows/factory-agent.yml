@@ -289,6 +289,7 @@ jobs:
         if: always()
         env:
           SKIP: ${{ steps.before.outputs.skip }}
+          APP_OUTCOME: ${{ steps.app.outcome }}
           CLAUDE_OUTCOME: ${{ steps.claude.outcome }}
           EXEC_FILE: ${{ steps.claude.outputs.execution_file }}
           STRUCT: ${{ steps.claude.outputs.structured_output }}
@@ -311,7 +312,8 @@ jobs:
           CHANGED=false; [ -n "$HEAD_AFTER" ] && [ "$HEAD_AFTER" != "$HEAD_BEFORE" ] && CHANGED=true
 
           OUTCOME=ok; FAILURE=""; REASON=""
-          if [ "$SKIP" = true ]; then OUTCOME=skipped; REASON="stale or no PR"
+          if [ "$APP_OUTCOME" != success ]; then OUTCOME=stopped; FAILURE=setup; REASON="couldn't create the $ROLE app token (is the app installed on this repository?)"
+          elif [ "$SKIP" = true ]; then OUTCOME=skipped; REASON="stale or no PR"
           elif [ -n "$VIOLATIONS" ]; then OUTCOME=stopped; FAILURE=guard_violation; REASON="changed protected files: $VIOLATIONS"
           elif [ "$SUB" = error_max_turns ]; then OUTCOME=stopped; FAILURE=max_turns; REASON="ran out of turns"
           elif [ "$CLAUDE_OUTCOME" != success ] || [ "$S" = '{}' ]; then OUTCOME=stopped; FAILURE=error; REASON="the agent run failed or returned no report"
