@@ -2,7 +2,7 @@
 
 The state of the agentic software factory POC: what's built, what's decided, what's been proven, and what's next. **Update this file at the end of each piece of work.**
 
-_Last updated: 2026-12-16 (brief #9: architecture on design PR #12; merge gate added after #10 was merged early)_
+_Last updated: 2026-12-16 (brief #9: plan on PR #12, waiting for your review and merge)_
 
 ## In one paragraph
 
@@ -74,7 +74,9 @@ How it works: a person labels an issue `factory:brief` → **spec** asks questio
 | Answer → spec + design PR, `needs-approval`, console says "Review the spec" | ✅ | #9: "defaults are fine" → spec r2, resumed session, 5 turns, 76 s → PR #10 (12 requirements, 19 examples) |
 | Spec approved → architect | ✅ | #9: approval on PR #10 → architect r1 → 3 ADRs (004–006) + Architecture section |
 | **Design PR merged before the plan** | ⚠️ Found a flaw | PR #10 was approvable *and* mergeable after the spec stage; merging it left the architect's ADRs on a branch with no PR (`no_pr`). Fixed: required `design-gate` check, and architect/planner open a missing design PR (PR #12, opened by the designer bot) |
-| Architecture approved → planner | ⬜ | #9, PR #12 |
+| Architecture approved → planner → plan, `design-gate` turns green | ✅ | #9: planner r1, 10 turns, 74 s → 6 tickets (T1–T6) in `docs/plans/brief-9.md` |
+| Guard check on design roles | ⚠️ Found a bug | The planner was stopped as `guard_violation` for the architect's ADRs on the same branch. Fixed (`6f0c154`): roles with `write_paths` are judged on their own non-merge commits in the run |
+| Comment on a brief past the questions → reply | ✅ | #9 |
 | Early approval (stage hasn't pushed) → reply, nothing starts | ⬜ | |
 | Request changes on the design PR → same role revises | ⬜ | |
 | Merge → tickets created with dependencies | ⬜ | demo brief |
@@ -125,7 +127,7 @@ Demo brief: **"Let people book recurring meetings."**
 
 ## Next
 
-1. **Slice 2 live run:** review the architecture on PR #12, then the plan, and merge.
+1. **Slice 2 live run:** review and approve the plan on PR #12, then merge it to create the tickets.
 2. Hardening group 1 (tool narrowing, reviewer isolation, guard as a required CI job, `needs-human` as a real stop), plus merge/close handling (M6) and the "update open PRs when `main` moves" rule.
 3. Remaining slice-1 matrix: reviewer-bot changes (write a ticket with a deliberate gap), CI-fix (when it happens). Round limit stays covered by the stubbed router tests.
 
