@@ -134,7 +134,7 @@ Name `factory-run-<thread>-<role>-<run_id>` · `record.json`:
 
 - `round_max`: the role's round limit (spec: `design.max_question_rounds`; others: `review.max_rounds`)
 - `outcome`: `ok` | `stopped` | `skipped` (stale commit or no PR)
-- `failure` (when stopped): `setup` | `blocked` | `no_push` | `no_pr` | `no_review` | `no_questions` | `guard_violation` | `max_turns` | `error`
+- `failure` (when stopped): `setup` | `blocked` | `no_push` | `no_pr` | `no_review` | `no_questions` | `facts_unavailable` | `guard_violation` | `max_turns` | `error`
 - `report`: the agent's structured output (coder, architect, planner: `outcome` pushed/no_change/blocked, `blocked_reason`, `summary`; spec: the same plus outcome `questions` with a `questions` count; reviewer: `blocking`, `summary`)
 - A spec run that reports `questions` must have commented on the brief (else `no_questions`); it ends `ok` and the workflow adds `factory:needs-answers`.
 

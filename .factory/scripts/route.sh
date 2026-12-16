@@ -254,8 +254,15 @@ case "$GITHUB_EVENT_NAME" in
     ROUND=$(round_of "$PR")
     case "$CONC" in
       success)
-        [ "$(reviewed_sha "$PR" "$SHA")" = 0 ] || skip already_reviewed "reviewer already reviewed $SHA"
         BASE_REF=$(jq -r '.baseRefName // "main"' <<<"$PR_JSON")
+        if [ "$(reviewed_sha "$PR" "$SHA")" != 0 ]; then
+          # GitHub can carry an approval forward onto the merge commit an update creates, so an
+          # approved PR into a feature branch can show "reviewed" at its new head: merge it.
+          LAST=$(gh api "repos/$REPO/pulls/$PR/reviews?per_page=100" \
+            --jq "[.[] | select(.user.login==\"$REVIEWER_BOT\" and .state != \"COMMENTED\")] | last // empty | .state")
+          if [[ "$BASE_REF" == feature/* ]] && [ "$LAST" = APPROVED ]; then merge_or_update "$PR" "$SHA" "$BASE_REF" "$THREAD"; exit 0; fi
+          skip already_reviewed "reviewer already reviewed $SHA"
+        fi
         if VERDICT=$(verdict_still_holds "$PR" "$SHA"); then
           # Only GitHub-made merges from the base since the reviewer's verdict: no new review.
           case "$BASE_REF" in

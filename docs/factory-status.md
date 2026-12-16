@@ -2,7 +2,7 @@
 
 The state of the agentic software factory POC: what's built, what's decided, what's been proven, and what's next. **Update this file at the end of each piece of work.**
 
-_Last updated: 2026-12-16 (approach B built and tested locally; live run on #9 next)_
+_Last updated: 2026-12-16 (approach B live on #9: #13, #14 merged; #15 in review)_
 
 ## In one paragraph
 
@@ -222,7 +222,13 @@ Agents talk to each other and to people only through GitHub; the ticket and brie
 | Router: build → feature branch + tickets without dependencies; merges start dependents; last merge opens the feature PR; merge/update of approved ticket PRs; no re-review after GitHub-made merges; red feature branch stops the brief; final pass loop; plain tickets unchanged | ✅ Local | 30 cases on the real #9 plan and #13–#18 markers, plus 30 earlier cases |
 | Apply step: app token for merges, updates and the feature PR; workflow token for the rest; conflict → coder | ✅ Local | extracted step against a recording `gh` |
 | Runner: branch and base from GitHub facts | ✅ Local | replayed on #13, #9, #7 (and the feature-branch path) |
-| Live: `factory:build` on #9 → #13, #14 in parallel → … → feature PR → final pass → person merges | ⬜ | #9 |
+| Live: `factory:build` → `feature/9` created, #13 and #14 started in parallel, #15–#18 wait | ✅ | #9: router decision in 1 run, branch at `d9a0794` |
+| Live: coder runs on `factory/<n>` with base `feature/9`, PRs into `feature/9`, guard clean | ✅ | #13 → PR #19 (28 turns), #14 → PR #20 (16 turns) |
+| Live: reviewer approves an up-to-date ticket PR → the factory merges it (app token) → ticket closed | ✅ | PR #19 merged 08:01, #13 `factory:done` |
+| Live: approved PR behind `feature/9` → updated from its base → merged without a second review | ⚠️ Found a bug, fixed | PR #20: GitHub carried the approval onto the update's merge commit, so "already reviewed" skipped and #20 sat approved. Fixed in `a78a578` (approved PR into a feature branch reviewed at its head → merge); the stuck router run re-ran and merged #20 |
+| Live: a merge starts the dependents | ✅ | #20 merged → #14 closed → #15 started (08:29) |
+| GitHub API blip during the after-run checks | ⚠️ Found a gap, fixed | #15's coder finished (PR #21, 107 tests green), but a 503 in "Collect facts" made it look like `no_push` and flagged #15. Fixed in `4313e85`: API calls in the before/after steps retry 3× with backoff; if facts still can't be read, the stop is `facts_unavailable`, not a misleading `no_push`. #15 unflagged, CI decision re-run → reviewer |
+| Live: remaining merges → feature PR → final pass → person merges | ⬜ | #9 |
 
 ## Decisions log
 
@@ -249,6 +255,7 @@ Agents talk to each other and to people only through GitHub; the ticket and brie
 | 2026-12-16 | Design roles get a **write allowlist** (guard hook + diff check), no npm, Bash limited to git/gh | Least privilege from the start (part of hardening group 1's tool narrowing) |
 | 2026-12-16 | Slice 2 can run before hardening group 1; **planned tickets wait for group 1** before being marked ready | Design roles never run code; the coder does |
 | 2026-12-16 | **Two ways in:** ticket (`factory:ready`, slice-1 flow) or brief (`factory:brief`, design flow); the person chooses. A brief can have one ticket | Small changes shouldn't pay for design; a brief is about needing design, not size |
+| 2026-12-16 | **#9's tickets started before hardening group 1** (`factory:build` on #9) | The user's call: prove approach B live first; `main` stays protected by the person's final merge |
 | 2026-12-16 | **Approach B built** (the user chose it before hardening group 1); merges use the coder app's token; dependencies from the plan file and markers; branch/base from facts in the runner | Events from `GITHUB_TOKEN` trigger nothing; no free-text parsing; payload stays small |
 | 2026-12-16 | **Planned: approach B for briefs with 2+ tickets** (feature branch, the factory merges tickets after CI and the reviewer bot, final pass on the brief thread with the brief's coder fixing findings, one human merge into `main`); one-ticket briefs go straight to `main` | The person reviews intent (spec, ADRs, plan) and the finished feature; `main` only gets whole, checked features |
 | 2026-12-16 | **Planned: fresh-eye self-review in every role** before handing off; the author corrects, the subagent only reports | Catch mistakes before a round trip; one writer keeps the guard simple |
