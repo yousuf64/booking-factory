@@ -6,6 +6,10 @@
 # Output: one JSON decision on stdout:
 #   { action: dispatch|label|reply|skip, rule, reason, thread, role, round, trigger, sha, ci_run,
 #     note, add: [labels], remove: [labels], comment, comment_on }
+# or, when one event leads to several actions (briefs in delivery):
+#   { action: batch, rule, reason, thread, items: [ { thread, add, remove, comment, close,
+#     create_branch, dispatch: {role, round, trigger, sha, note}, merge: {pr, sha},
+#     update_branch: {pr, sha}, on_conflict: {role, round, trigger, note}, open_pr: {head, base, title, body} } ] }
 # The workflow carries the decision out (dispatch, labels, comment) and records it.
 # Agents never move a ticket forward; only this table does (approach B, see contract).
 set -euo pipefail
@@ -41,7 +45,7 @@ can_write() {
 # H4: only PRs whose head branch lives in this repository count. A fork can name its branch
 # factory/<n> too, and only people with write access can push to branches here.
 pr_for_branch() {
-  gh pr list --repo "$REPO" --head "$1" --state open --json number,headRefOid,isCrossRepository \
+  gh pr list --repo "$REPO" --head "$1" --state open --json number,headRefOid,baseRefName,isCrossRepository \
     --jq '[.[] | select(.isCrossRepository | not)][0] // empty'
 }
 labels_of() { gh issue view "$1" --repo "$REPO" --json labels --jq '[.labels[].name] | join(",")'; }
@@ -81,6 +85,116 @@ stage_paths() { # where each stage's work lands; an approval needs new work ther
 }
 next_stage() { case "$1" in spec) echo architect ;; architect) echo planner ;; esac; }
 
+# ── Briefs in delivery (approach B): tickets merge into feature/<brief>; the brief's thread
+#    then runs the final pass on the feature PR (feature/<brief> → main). ──────────────────
+feature_thread_of_branch() { case "$1" in feature/*) t="${1#feature/}"; [[ "$t" =~ ^[0-9]+$ ]] && echo "$t" ;; esac; }
+any_thread_of_branch() { local t; t=$(thread_of_branch "$1" || true); [ -n "$t" ] || t=$(feature_thread_of_branch "$1" || true); [ -n "$t" ] && echo "$t"; }
+branch_exists() { gh api "repos/$REPO/branches/$1" --jq .name >/dev/null 2>&1; }
+
+plan_tickets() { # brief → its tickets: plan front matter on main + issue markers (no free text)
+  local n=$1 fm iss
+  fm=$(gh api "repos/$REPO/contents/docs/plans/brief-$n.md?ref=main" -H "Accept: application/vnd.github.raw" \
+    | awk 'NR==1 && /^---$/ {f=1; next} f && /^---$/ {exit} f' | yq -o=json '.')
+  iss=$(gh api "repos/$REPO/issues?state=all&per_page=100" --paginate \
+    --jq "[.[] | select(.pull_request | not) | select((.body // \"\") | contains(\"factory-plan: brief-$n/\"))
+          | {number, state, labels: [.labels[].name], key: ((.body | capture(\"factory-plan: brief-$n/(?<k>T[0-9]+)\")).k)}]" | jq -sc 'add // []')
+  jq -c --argjson iss "$iss" '[.tickets[] | . as $t | ($iss | map(select(.key == $t.key)) | .[0]) as $i | select($i != null)
+    | {key: $t.key, number: $i.number, state: $i.state, labels: $i.labels,
+       deps: [($t.depends_on // [])[] as $d | $iss[] | select(.key == $d) | .number]}]' <<<"$fm"
+}
+
+# Tickets not started yet (still factory:planned, open) whose dependencies are all closed.
+ready_of() {
+  jq -c '(map(select(.state == "closed") | .number)) as $closed
+    | [.[] | select(.state == "open" and (.labels | index("factory:planned")) != null)
+           | select(all(.deps[]; . as $d | $closed | index($d) != null)) | .number]'
+}
+
+# The reviewer bot's last verdict on a PR, if every commit since it is a merge GitHub made
+# (Update branch / update-branch API, committer web-flow): nothing new to review. Prints the
+# verdict's state (APPROVED, or DISMISSED where branch protection dismissed it).
+verdict_still_holds() { # pr head
+  local last x n
+  last=$(gh api "repos/$REPO/pulls/$1/reviews?per_page=100" \
+    --jq "[.[] | select(.user.login==\"$REVIEWER_BOT\" and .state != \"COMMENTED\")] | last // empty | [.state, .commit_id] | join(\" \")")
+  [ -n "$last" ] || return 1
+  x=${last#* }
+  [ "$x" != "$2" ] || return 1
+  n=$(gh api "repos/$REPO/compare/$x...$2" --jq '[.commits[] | select((.parents | length) != 2 or .committer.login != "web-flow")] | length')
+  [ "$n" = 0 ] || return 1
+  echo "${last%% *}"
+}
+
+items_add() { # items-json jq-object-expression [--arg k v ...] → items-json with one more item
+  local items=$1 expr=$2; shift 2
+  jq -c "$@" ". + [$expr]" <<<"$items"
+}
+out_batch() { # rule reason items-json (THREAD = the thread the decision is about)
+  jq -nc --arg rule "$1" --arg reason "$2" --arg thread "$THREAD" --argjson items "$3" \
+    '{action: "batch", rule: $rule, reason: $reason, thread: $thread, add: [], remove: [], items: $items}'
+}
+
+# Merge an approved ticket PR into its feature branch, or bring it up to date first.
+merge_or_update() { # pr head base-ref thread
+  local behind items
+  behind=$(gh api "repos/$REPO/compare/$2...$3" --jq .ahead_by)
+  if [ "${behind:-0}" -gt 0 ]; then
+    items=$(items_add '[]' '{thread: $t, update_branch: {pr: $pr, sha: $sha},
+        on_conflict: {role: "coder", round: $r, trigger: "comment", note: $note}}' \
+      --arg t "$4" --arg pr "$1" --arg sha "$2" --arg r "$(round_of "$1")" \
+      --arg note "Bring this branch up to date: merge origin/$3 into it, resolve the conflicts, run the checks and push. Change nothing else.")
+    out_batch update_ticket_pr "approved, but $3 has moved on by $behind commit(s): update the PR first" "$items"
+  else
+    items=$(items_add '[]' '{thread: $t, remove: ["factory:stage/review"], merge: {pr: $pr, sha: $sha}}' \
+      --arg t "$4" --arg pr "$1" --arg sha "$2")
+    out_batch merge_ticket_pr "approved and green: the factory merges PR #$1 into $3" "$items"
+  fi
+}
+
+# Next step for a brief in delivery: start ready tickets, open the feature PR when all are done.
+# $2: a ticket just merged into the feature branch (closed here).
+brief_step() { # brief [merged-ticket]
+  local n=$1 merged=${2:-} tickets items count ready open_pr x
+  tickets=$(plan_tickets "$n")
+  count=$(jq length <<<"$tickets")
+  [ "$count" -gt 0 ] || skip none "brief #$n has no planned tickets"
+  items='[]'
+  if [ -n "$merged" ]; then
+    tickets=$(jq -c --argjson m "$merged" 'map(if .number == $m then .state = "closed" else . end)' <<<"$tickets")
+    items=$(items_add "$items" '{thread: $t, close: true, add: ["factory:done"],
+        remove: ["factory:stage/building", "factory:stage/review", "factory:approved", "factory:ready", "factory:needs-human"]}' --arg t "$merged")
+  fi
+  if has_label "$(labels_of "$n")" factory:needs-human; then
+    [ "$items" != '[]' ] || skip needs_human "brief #$n is waiting for a person"
+    out_batch ticket_merged "ticket #$merged merged; brief #$n waits for a person, so nothing new starts" "$items"; exit 0
+  fi
+  if [ "$count" -ge 2 ] && ! branch_exists "feature/$n"; then
+    items=$(items_add "$items" '{thread: $t, create_branch: $b}' --arg t "$n" --arg b "feature/$n")
+  fi
+  ready=$(ready_of <<<"$tickets")
+  for x in $(jq -r '.[]' <<<"$ready"); do
+    items=$(items_add "$items" '{thread: $t, add: ["factory:stage/building"],
+        remove: ["factory:planned", "factory:ready", "factory:needs-human"],
+        dispatch: {role: "coder", round: "1", trigger: "ready"}}' --arg t "$x")
+  done
+  if [ "$count" -ge 2 ] && jq -e 'all(.[]; .state == "closed")' >/dev/null <<<"$tickets"; then
+    open_pr=$(pr_for_branch "feature/$n")
+    if [ -z "$open_pr" ]; then
+      items=$(items_add "$items" '{thread: $t, add: ["factory:stage/review"], open_pr: {head: $h, base: "main", title: $title, body: $body}}' \
+        --arg t "$n" --arg h "feature/$n" --arg title "Feature: $(gh issue view "$n" --repo "$REPO" --json title --jq .title) (brief #$n)" \
+        --arg body "All tickets of brief #$n are merged into \`feature/$n\`. The reviewer bot now does the **final pass** against the spec and ADRs; a person reviews and merges this PR into \`main\`.
+
+Tickets: $(jq -r '[.[] | "#\(.number)"] | join(", ")' <<<"$tickets")
+
+Closes #$n")
+    fi
+  fi
+  [ "$items" != '[]' ] || skip none "brief #$n: nothing to start (waiting for running tickets)"
+  local rule=brief_build; [ -n "$merged" ] && rule=ticket_merged
+  out_batch "$rule" \
+    "brief #$n: ${merged:+#$merged merged; }$(jq length <<<"$ready") ticket(s) ready" "$items"
+}
+
 THREAD=""
 case "$GITHUB_EVENT_NAME" in
 
@@ -88,12 +202,18 @@ case "$GITHUB_EVENT_NAME" in
   issues)
     [ "$(ev .action)" = labeled ] || skip none "not a label event"
     LABEL=$(ev .label.name)
-    case "$LABEL" in factory:ready|factory:brief) ;; *) skip none "label is not factory:ready or factory:brief" ;; esac
+    case "$LABEL" in factory:ready|factory:brief|factory:build) ;; *) skip none "label is not factory:ready, factory:brief or factory:build" ;; esac
     is_person "$(ev .sender.type)" || skip none "$LABEL added by a bot"
     can_write "$(ev .sender.login)" || skip no_permission "$(ev .sender.login) can't write to the repo"
     [ -z "$(ev '.issue.pull_request // empty')" ] || skip none "$LABEL on a PR, not an issue"
     THREAD=$(ev .issue.number)
     [ "$PAUSED" = true ] && skip paused "factory is paused"
+    if [ "$LABEL" = factory:build ]; then
+      ev '[.issue.labels[].name] | any(. == "factory:brief")' | grep -q true || skip none "factory:build only applies to briefs"
+      ev '[.issue.labels[].name] | any(. == "factory:planned")' | grep -q true || skip none "brief #$THREAD has no tickets yet (merge its plan first)"
+      brief_step "$THREAD"
+      exit 0
+    fi
     if [ "$LABEL" = factory:brief ]; then
       ev '[.issue.labels[].name] | any(. == "factory:ready")' | grep -q false || skip none "an issue can't be both a brief and a ready ticket"
       out dispatch brief_label "brief label added by a person" \
@@ -112,7 +232,17 @@ case "$GITHUB_EVENT_NAME" in
     BR=$(ev .workflow_run.head_branch); SHA=$(ev .workflow_run.head_sha)
     CONC=$(ev .workflow_run.conclusion); RUN_URL=$(ev .workflow_run.html_url)
     AUTHOR=$(ev '.workflow_run.head_commit.author.name // ""')
-    THREAD=$(thread_of_branch "$BR" || true)
+    if [ "$(ev .workflow_run.event)" = push ]; then
+      # CI on a feature branch itself (after a ticket merge): red means the tickets broke each
+      # other, so the brief stops starting tickets until a person looks.
+      THREAD=$(feature_thread_of_branch "$BR" || true)
+      [ -n "$THREAD" ] || skip none "push CI on $BR"
+      [ "$CONC" = failure ] || skip none "CI $CONC on $BR"
+      out label feature_red "CI red on $BR after a merge" thread="$THREAD" add="factory:needs-human" \
+        comment="**Factory** · CI is red on \`$BR\` after a ticket merge ($RUN_URL): merged tickets break each other. No more tickets start until a person fixes it (e.g. \`/code …\` on the ticket that caused it) and removes \`factory:needs-human\`."
+      exit 0
+    fi
+    THREAD=$(any_thread_of_branch "$BR" || true)
     [ -n "$THREAD" ] || skip none "CI on a non-factory branch ($BR)"
     [ "$(ev '.workflow_run.head_repository.full_name // ""')" = "$REPO" ] || skip fork "CI on a branch from another repository"
     PR_JSON=$(pr_for_branch "$BR"); [ -n "$PR_JSON" ] || skip none "no open PR for $BR"
@@ -125,13 +255,21 @@ case "$GITHUB_EVENT_NAME" in
     case "$CONC" in
       success)
         [ "$(reviewed_sha "$PR" "$SHA")" = 0 ] || skip already_reviewed "reviewer already reviewed $SHA"
+        BASE_REF=$(jq -r '.baseRefName // "main"' <<<"$PR_JSON")
+        if VERDICT=$(verdict_still_holds "$PR" "$SHA"); then
+          # Only GitHub-made merges from the base since the reviewer's verdict: no new review.
+          case "$BASE_REF" in
+            feature/*) [ "$VERDICT" = APPROVED ] && { merge_or_update "$PR" "$SHA" "$BASE_REF" "$THREAD"; exit 0; } ;;
+            *) has_label "$LABELS" factory:approved && skip base_update "only updates from $BASE_REF since the reviewer approved" ;;
+          esac
+        fi
         if [ "$AUTHOR" = "$CODER_BOT" ]; then WHO="a coder commit"; else WHO="a commit by $AUTHOR"; fi
         out dispatch ci_green "CI green on $WHO" \
           thread="$THREAD" role=reviewer round="$ROUND" trigger=ci_green sha="$SHA" \
           add="factory:stage/review" remove="factory:stage/building,factory:approved"
         ;;
       failure|timed_out)
-        [ "$AUTHOR" = "$CODER_BOT" ] || skip person_ci "CI red on a commit by $AUTHOR; a person is working on it"
+        [ "$AUTHOR" = "$CODER_BOT" ] || [ "$AUTHOR" = "web-flow" ] || skip person_ci "CI red on a commit by $AUTHOR; a person is working on it"
         FIXES=$(ci_fixes "$THREAD" "$ROUND")
         if [ "$FIXES" -lt "$MAX_CI_FIXES" ]; then
           out dispatch ci_red "CI red on a coder commit, fix attempt $((FIXES + 1)) of $MAX_CI_FIXES" \
@@ -196,7 +334,7 @@ case "$GITHUB_EVENT_NAME" in
       esac
       exit 0
     fi
-    THREAD=$(thread_of_branch "$BR" || true)
+    THREAD=$(any_thread_of_branch "$BR" || true)
     [ -n "$THREAD" ] || skip none "review on a non-factory PR"
     [ "$(ev '.pull_request.head.repo.full_name // ""')" = "$REPO" ] || skip fork "review on a PR from another repository"
     STATE=$(ev .review.state); SENDER=$(ev .sender.login); PR=$(ev .pull_request.number)
@@ -204,6 +342,12 @@ case "$GITHUB_EVENT_NAME" in
     if [ "$SENDER" = "$REVIEWER_BOT" ]; then
       case "$STATE" in
         approved)
+          BASE_REF=$(ev .pull_request.base.ref)
+          if [[ "$BASE_REF" == feature/* ]]; then
+            [ "$(ev .review.commit_id)" = "$(ev .pull_request.head.sha)" ] || skip stale "approval is not on the PR head"
+            merge_or_update "$PR" "$(ev .pull_request.head.sha)" "$BASE_REF" "$THREAD"
+            exit 0
+          fi
           out label reviewer_approved "the reviewer approved; waiting for a person to merge" \
             thread="$THREAD" add="factory:approved" remove="factory:stage/review" ;;
         changes_requested)
@@ -286,7 +430,7 @@ case "$GITHUB_EVENT_NAME" in
           THREAD=$BRIEF
         elif [ -n "$IS_PR" ]; then
           [ "$(gh pr view "$N" --repo "$REPO" --json isCrossRepository --jq .isCrossRepository)" = false ] || skip fork "command on a PR from another repository"
-          THREAD=$(thread_of_branch "$(gh pr view "$N" --repo "$REPO" --json headRefName --jq .headRefName)" || true)
+          THREAD=$(any_thread_of_branch "$(gh pr view "$N" --repo "$REPO" --json headRefName --jq .headRefName)" || true)
         elif ev '[.issue.labels[].name] | any(startswith("factory:"))' | grep -q true; then
           THREAD=$N
         fi
@@ -299,7 +443,7 @@ case "$GITHUB_EVENT_NAME" in
     if [ -n "$(ev '.issue.pull_request // empty')" ]; then
       [ "$(gh pr view "$N" --repo "$REPO" --json isCrossRepository --jq .isCrossRepository)" = false ] || skip fork "command on a PR from another repository"
       BR=$(gh pr view "$N" --repo "$REPO" --json headRefName --jq .headRefName)
-      THREAD=$(thread_of_branch "$BR" || true); PR=$N
+      THREAD=$(any_thread_of_branch "$BR" || true); PR=$N
       [ -n "$THREAD" ] || skip none "command on a non-factory PR"
     else
       THREAD=$N
@@ -318,6 +462,19 @@ case "$GITHUB_EVENT_NAME" in
         thread="$THREAD" role=reviewer round="$RND" trigger=comment sha="$SHA" \
         add="factory:stage/review" remove="factory:needs-human"
     fi
+    ;;
+
+  # ── A ticket PR was merged into a brief's feature branch ──────────────────
+  pull_request)
+    [ "$(ev .action)" = closed ] && [ "$(ev .pull_request.merged)" = true ] || skip none "PR closed without merging"
+    N=$(feature_thread_of_branch "$(ev .pull_request.base.ref)" || true)
+    [ -n "$N" ] || skip none "merged into $(ev .pull_request.base.ref), not a feature branch"
+    THREAD=$N
+    [ "$(ev '.pull_request.head.repo.full_name // ""')" = "$REPO" ] || skip fork "PR from another repository"
+    T=$(thread_of_branch "$(ev .pull_request.head.ref)" || true)
+    [ -n "$T" ] || skip none "merged branch $(ev .pull_request.head.ref) is not a ticket branch"
+    [ "$PAUSED" = true ] && skip paused "factory is paused"
+    brief_step "$N" "$T"
     ;;
 
   *) skip none "event $GITHUB_EVENT_NAME not handled" ;;

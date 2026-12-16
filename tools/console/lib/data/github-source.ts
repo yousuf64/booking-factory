@@ -344,7 +344,9 @@ export class GitHubSource implements FactorySource {
             ? `labels: +${(d.add ?? []).join(" +") || "—"}`
             : d.action === "reply"
               ? `replied (${d.rule})`
-              : `skipped (${d.rule})`;
+              : d.action === "batch"
+                ? `${d.rule.replace(/_/g, " ")}: ${d.items?.length ?? 0} action(s)`
+                : `skipped (${d.rule})`;
       events.push({
         at: run?.createdAt ?? a.created_at ?? "",
         kind: "route",

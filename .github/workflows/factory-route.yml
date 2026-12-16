@@ -15,6 +15,16 @@ on:
   workflow_run:
     workflows: [CI]
     types: [completed]
+  # Ticket PRs merged into a brief's feature branch (approach B).
+  pull_request:
+    types: [closed]
+    branches: ["feature/**"]
+
+# Merges into one feature branch are decided one at a time, so two merges can't both start
+# the same dependent ticket. Everything else runs in parallel.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('factory-route-{0}', github.event.pull_request.base.ref) || format('factory-route-{0}', github.run_id) }}
+  cancel-in-progress: false
 
 permissions:
   contents: write   # POST /dispatches
@@ -52,25 +62,90 @@ jobs:
             --arg sender "${{ github.event.sender.login }}" '. + {route_run: $run, event: $event, sender: $sender}' > out/route.json
           echo "thread=$(jq -r '.thread // ""' <<<"$D")" >> "$GITHUB_OUTPUT"
           echo "action=$(jq -r .action <<<"$D")" >> "$GITHUB_OUTPUT"
+          echo "needs_app=$(jq -r '[.items[]? | select(.merge or .update_branch or .open_pr)] | length > 0' <<<"$D")" >> "$GITHUB_OUTPUT"
+
+      # Merges, branch updates and feature PRs must trigger CI and this router, which events made
+      # with GITHUB_TOKEN don't. They use the coder app's token (contents + pull requests write).
+      - name: App token
+        id: app
+        if: steps.decide.outputs.needs_app == 'true'
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.FACTORY_CODER_APP_ID }}
+          private-key: ${{ secrets.FACTORY_CODER_PRIVATE_KEY }}
 
       - name: Apply
         if: steps.decide.outputs.action != 'skip'
+        env:
+          APP_TOKEN: ${{ steps.app.outputs.token }}
         run: |
           D=out/route.json
-          T=$(jq -r .thread $D)
-          for l in $(jq -r '.remove[]' $D); do gh issue edit "$T" --repo "$REPO" --remove-label "$l" >/dev/null 2>&1 || true; done
-          for l in $(jq -r '.add[]' $D); do gh issue edit "$T" --repo "$REPO" --add-label "$l"; done
-          C=$(jq -r '.comment // ""' $D); TO=$(jq -r '.comment_on // .thread' $D)
-          # Comments on a PR need pull-requests: write, not just issues: write.
-          if [ -n "$C" ]; then gh api "repos/$REPO/issues/$TO/comments" -f body="$C" >/dev/null; fi
-          if [ "$(jq -r .action $D)" = dispatch ]; then
+          dispatch() { # thread role round trigger sha ci_run note
             gh api "repos/$REPO/dispatches" -f event_type=factory-agent \
-              -f "client_payload[role]=$(jq -r .role $D)" -f "client_payload[thread]=$T" \
-              -f "client_payload[round]=$(jq -r .round $D)" -f "client_payload[trigger]=$(jq -r .trigger $D)" \
-              -f "client_payload[sha]=$(jq -r '.sha // ""' $D)" -f "client_payload[ci_run]=$(jq -r '.ci_run // ""' $D)" \
-              -f "client_payload[note]=$(jq -r '.note // ""' $D)" -f "client_payload[route_run]=$GITHUB_RUN_ID"
+              -f "client_payload[role]=$2" -f "client_payload[thread]=$1" -f "client_payload[round]=$3" \
+              -f "client_payload[trigger]=$4" -f "client_payload[sha]=$5" -f "client_payload[ci_run]=$6" \
+              -f "client_payload[note]=$7" -f "client_payload[route_run]=$GITHUB_RUN_ID"
+            echo "→ dispatched $2 · #$1 · r$3 ($4)" >> "$GITHUB_STEP_SUMMARY"
+          }
+          flag() { # thread reason
+            gh issue edit "$1" --repo "$REPO" --add-label factory:needs-human
+            gh api "repos/$REPO/issues/$1/comments" -f body="**Factory** · $2. A person needs to look. Run: $GITHUB_SERVER_URL/$REPO/actions/runs/$GITHUB_RUN_ID" >/dev/null
+          }
+          apply_item() {
+            local I="$1" T B SHA PR
+            T=$(jq -r .thread <<<"$I")
+            for l in $(jq -r '.remove[]?' <<<"$I"); do gh issue edit "$T" --repo "$REPO" --remove-label "$l" >/dev/null 2>&1 || true; done
+            for l in $(jq -r '.add[]?' <<<"$I"); do gh issue edit "$T" --repo "$REPO" --add-label "$l"; done
+            C=$(jq -r '.comment // ""' <<<"$I"); TO=$(jq -r '.comment_on // .thread' <<<"$I")
+            # Comments on a PR need pull-requests: write, not just issues: write.
+            if [ -n "$C" ]; then gh api "repos/$REPO/issues/$TO/comments" -f body="$C" >/dev/null; fi
+            B=$(jq -r '.create_branch // ""' <<<"$I")
+            if [ -n "$B" ]; then
+              SHA=$(gh api "repos/$REPO/git/ref/heads/main" --jq .object.sha)
+              gh api "repos/$REPO/git/refs" -f ref="refs/heads/$B" -f sha="$SHA" >/dev/null && echo "→ created $B at ${SHA:0:7}" >> "$GITHUB_STEP_SUMMARY"
+            fi
+            if [ "$(jq -r '.close // false' <<<"$I")" = true ]; then
+              gh issue close "$T" --repo "$REPO" --reason completed >/dev/null && echo "→ closed #$T" >> "$GITHUB_STEP_SUMMARY"
+            fi
+            PR=$(jq -r '.merge.pr // ""' <<<"$I")
+            if [ -n "$PR" ]; then
+              if GH_TOKEN=$APP_TOKEN gh api -X PUT "repos/$REPO/pulls/$PR/merge" -f merge_method=squash -f sha="$(jq -r .merge.sha <<<"$I")" >/dev/null; then
+                echo "→ merged PR #$PR" >> "$GITHUB_STEP_SUMMARY"
+              else
+                flag "$T" "couldn't merge PR #$PR into its feature branch"
+              fi
+            fi
+            PR=$(jq -r '.update_branch.pr // ""' <<<"$I")
+            if [ -n "$PR" ]; then
+              if GH_TOKEN=$APP_TOKEN gh api -X PUT "repos/$REPO/pulls/$PR/update-branch" -f expected_head_sha="$(jq -r .update_branch.sha <<<"$I")" >/dev/null; then
+                echo "→ updated PR #$PR from its base" >> "$GITHUB_STEP_SUMMARY"
+              else
+                # Usually a merge conflict: the coder resolves it.
+                dispatch "$T" "$(jq -r .on_conflict.role <<<"$I")" "$(jq -r .on_conflict.round <<<"$I")" \
+                  "$(jq -r .on_conflict.trigger <<<"$I")" "" "" "$(jq -r .on_conflict.note <<<"$I")"
+              fi
+            fi
+            if [ "$(jq -r '.open_pr // empty | length' <<<"$I")" != "" ]; then
+              if URL=$(GH_TOKEN=$APP_TOKEN gh pr create --repo "$REPO" --head "$(jq -r .open_pr.head <<<"$I")" --base "$(jq -r .open_pr.base <<<"$I")" \
+                    --title "$(jq -r .open_pr.title <<<"$I")" --body "$(jq -r .open_pr.body <<<"$I")"); then
+                echo "→ opened $URL" >> "$GITHUB_STEP_SUMMARY"
+              else
+                flag "$T" "couldn't open the feature PR"
+              fi
+            fi
+            if [ "$(jq -r '.dispatch // empty | length' <<<"$I")" != "" ]; then
+              dispatch "$T" "$(jq -r .dispatch.role <<<"$I")" "$(jq -r .dispatch.round <<<"$I")" "$(jq -r .dispatch.trigger <<<"$I")" \
+                "$(jq -r '.dispatch.sha // ""' <<<"$I")" "$(jq -r '.dispatch.ci_run // ""' <<<"$I")" "$(jq -r '.dispatch.note // ""' <<<"$I")"
+            fi
+          }
+          jq -r '"## Routed #\(.thread): \(.action) · \(.rule)\n\(.reason)"' $D >> "$GITHUB_STEP_SUMMARY"
+          if [ "$(jq -r .action $D)" = batch ]; then
+            jq -c '.items[]' $D | while IFS= read -r I; do apply_item "$I"; done
+          else
+            # A single decision is one item; `dispatch` decisions carry the run inline.
+            apply_item "$(jq -c 'if .action == "dispatch"
+              then . + {dispatch: {role, round, trigger, sha, ci_run, note}} else . end' $D)"
           fi
-          jq -r '"## Routed #\(.thread): \(.action) · \(.rule)\n\(.reason)" + (if .action == "dispatch" then "\n→ \(.role) · round \(.round) (\(.trigger))" else "" end)' $D >> "$GITHUB_STEP_SUMMARY"
 
       - name: Skipped
         if: steps.decide.outputs.action == 'skip'

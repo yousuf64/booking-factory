@@ -2,7 +2,7 @@
 
 The state of the agentic software factory POC: what's built, what's decided, what's been proven, and what's next. **Update this file at the end of each piece of work.**
 
-_Last updated: 2026-12-16 (plan after slice 2: two ways in, delivery for briefs, self-review, lights-out, agent conversations)_
+_Last updated: 2026-12-16 (approach B built and tested locally; live run on #9 next)_
 
 ## In one paragraph
 
@@ -40,7 +40,7 @@ A ticket labeled `factory:ready` is implemented by a **coder** agent, checked by
 | 2c | Console: "your turn" (Needs you list, Board chips, page banner), Briefs lane, brief page with documents and its tickets | ✅ Checked live on #9 |
 | 4a | Hardening group 1, merge/close handling (M6), "update open PRs when `main` moves" | ⬜ Next; before #13–#18 go to the coder |
 | 4b | Self-review spike (subagent limits, hooks, cost), then fresh-eye self-review per role | ⬜ Planned |
-| 4c | Delivery: fewest-tickets planner, one-ticket briefs straight to `main`, approach B (feature branch, factory merges tickets, final pass, one human merge) for 2+ tickets | ⬜ Planned |
+| 4c | Delivery: approach B for 2+ tickets (feature branch, dependency-driven start, factory merges tickets, final pass, one human merge); coder reads the brief's spec; "needs a brief" escape | 🟡 Built and tested locally (30 router cases + 30 regressions, Apply step, base logic on real issues); first live run on #9 next. Fewest-tickets planner rule still to do |
 | 4d | Lights-out track: risk rules, gate modes (`human` → `review` → `notify` → `dark`), agent design review, reconciler, budget caps, notifications, audit view | ⬜ Planned, after 4b and 4c |
 | 4e | Console: agent conversations (transcript view, sessions, nested subagents, links from the timeline) | ⬜ Planned |
 
@@ -215,6 +215,15 @@ Agents talk to each other and to people only through GitHub; the ticket and brie
 - **Subagents nested** (with self-review): the review subagent's conversation inside the author's run, with its findings and what the author did with each.
 - **Links from the timeline** straight to the run's transcript.
 
+### Approach B: test matrix
+
+| Behaviour | Status | Evidence |
+|---|---|---|
+| Router: build → feature branch + tickets without dependencies; merges start dependents; last merge opens the feature PR; merge/update of approved ticket PRs; no re-review after GitHub-made merges; red feature branch stops the brief; final pass loop; plain tickets unchanged | ✅ Local | 30 cases on the real #9 plan and #13–#18 markers, plus 30 earlier cases |
+| Apply step: app token for merges, updates and the feature PR; workflow token for the rest; conflict → coder | ✅ Local | extracted step against a recording `gh` |
+| Runner: branch and base from GitHub facts | ✅ Local | replayed on #13, #9, #7 (and the feature-branch path) |
+| Live: `factory:build` on #9 → #13, #14 in parallel → … → feature PR → final pass → person merges | ⬜ | #9 |
+
 ## Decisions log
 
 | Date | Decision | Why |
@@ -240,6 +249,7 @@ Agents talk to each other and to people only through GitHub; the ticket and brie
 | 2026-12-16 | Design roles get a **write allowlist** (guard hook + diff check), no npm, Bash limited to git/gh | Least privilege from the start (part of hardening group 1's tool narrowing) |
 | 2026-12-16 | Slice 2 can run before hardening group 1; **planned tickets wait for group 1** before being marked ready | Design roles never run code; the coder does |
 | 2026-12-16 | **Two ways in:** ticket (`factory:ready`, slice-1 flow) or brief (`factory:brief`, design flow); the person chooses. A brief can have one ticket | Small changes shouldn't pay for design; a brief is about needing design, not size |
+| 2026-12-16 | **Approach B built** (the user chose it before hardening group 1); merges use the coder app's token; dependencies from the plan file and markers; branch/base from facts in the runner | Events from `GITHUB_TOKEN` trigger nothing; no free-text parsing; payload stays small |
 | 2026-12-16 | **Planned: approach B for briefs with 2+ tickets** (feature branch, the factory merges tickets after CI and the reviewer bot, final pass on the brief thread with the brief's coder fixing findings, one human merge into `main`); one-ticket briefs go straight to `main` | The person reviews intent (spec, ADRs, plan) and the finished feature; `main` only gets whole, checked features |
 | 2026-12-16 | **Planned: fresh-eye self-review in every role** before handing off; the author corrects, the subagent only reports | Catch mistakes before a round trip; one writer keeps the guard simple |
 | 2026-12-16 | **Planned: lights-out direction:** people set intent and handle exceptions; gates dim per gate by mode (`human` → `review` → `notify` → `dark`) on a proven track record; intent, factory changes and (in the POC) merges into `main` stay human | More autonomy without losing control: the lights come on for risk, uncertainty and quality signals |

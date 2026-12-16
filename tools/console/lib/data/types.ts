@@ -16,7 +16,9 @@ export type Stage =
   | "spec"
   | "architecture"
   | "plan"
-  | "tickets_created";
+  | "tickets_created"
+  | "delivery"
+  | "final_review";
 
 export interface RunRecord {
   v?: number;
@@ -63,6 +65,8 @@ export interface RouteRecord {
   add?: string[];
   remove?: string[];
   comment?: string;
+  /** Batch decisions (briefs in delivery): several actions from one event. */
+  items?: Record<string, unknown>[];
   route_run?: string;
   event?: string;
   sender?: string;
@@ -154,7 +158,7 @@ export interface Bots {
 
 /** What a person should do next on a ticket or brief (null: nothing, it's moving or done). */
 export interface YourTurn {
-  kind: "needs_human" | "answer" | "review" | "merge";
+  kind: "needs_human" | "answer" | "review" | "merge" | "start";
   text: string;
   action: string;
   href: string;

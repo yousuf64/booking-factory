@@ -8,11 +8,13 @@ export function parseAgentTitle(title: string) {
   return { role: m[1], thread: Number(m[2]), round: Number(m[3]), ciFix: Boolean(m[4]) };
 }
 
-/** factory/12 (a ticket) or factory/brief-9 (a brief's design PR) → the issue number. */
+/** factory/12 (a ticket), factory/brief-9 (a brief's design PR) or feature/9 (its feature PR) → the issue number. */
 export function threadOfBranch(branch: string | null | undefined): number | null {
-  const m = /^factory\/(?:brief-)?(\d+)$/.exec(branch ?? "");
+  const m = /^(?:factory\/(?:brief-)?|feature\/)(\d+)$/.exec(branch ?? "");
   return m ? Number(m[1]) : null;
 }
+
+export const isFeatureBranch = (ref: string | undefined) => /^feature\/\d+$/.test(ref ?? "");
 
 /** Tickets created from a merged plan carry this marker (see plan-tickets.sh). */
 export function briefOfBody(body: string | null | undefined): number | undefined {
@@ -44,6 +46,8 @@ export function stageOf(input: {
     // A brief stays open after its design PR merges; its tickets carry the work on.
     if (issueState === "closed") return "done";
     if (has("factory:needs-human")) return "needs_human";
+    if (pr?.state === "open" && isFeatureBranch(pr.headRef)) return "final_review";
+    if (has("factory:build")) return "delivery";
     if (has("factory:planned")) return "tickets_created";
     if (has("factory:stage/planner")) return "plan";
     if (has("factory:stage/architect")) return "architecture";
@@ -81,6 +85,8 @@ export const BRIEF_STAGES: { stage: Stage; label: string }[] = [
   { stage: "architecture", label: "Architecture" },
   { stage: "plan", label: "Plan" },
   { stage: "tickets_created", label: "Tickets created" },
+  { stage: "delivery", label: "Building" },
+  { stage: "final_review", label: "Final review" },
   { stage: "needs_human", label: "Needs human" },
 ];
 
@@ -110,6 +116,12 @@ export function yourTurn(t: Ticket): YourTurn | null {
       const what = q?.count ? `${q.count} question${q.count === 1 ? "" : "s"}` : "questions";
       const round = q?.round ? ` (round ${q.round}${q.max ? ` of ${q.max}` : ""})` : "";
       return { kind: "answer", text: `The spec writer asked ${what}${round}. Reply on the brief.`, action: "Answer ↗", href: q?.url ?? t.url };
+    }
+    if (t.stage === "tickets_created") {
+      return { kind: "start", text: "Tickets are planned. Add factory:build to start them; they run in dependency order.", action: "Open brief ↗", href: t.url };
+    }
+    if (pr && t.stage === "final_review" && has("factory:approved")) {
+      return { kind: "merge", text: `Final pass approved. Review and merge the feature PR #${pr.number} into main.`, action: "Open PR ↗", href: pr.url };
     }
     if (pr && t.stage === "plan" && has("factory:approved")) {
       return { kind: "merge", text: `Plan approved. Merge PR #${pr.number} to create the tickets.`, action: "Open PR ↗", href: pr.url };

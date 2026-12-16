@@ -49,6 +49,23 @@ Setup: `docs/factory-setup.md`.
 
 **Merge gate:** the required CI check `design-gate` fails on a design PR until `docs/plans/brief-<n>.md` exists and passes the plan check, so approving a stage never makes the design PR mergeable early. It passes on every other PR. If a design PR is closed or merged anyway, the next design role opens a new one for the branch.
 
+### Briefs in delivery (approach B, feature branch `feature/<brief>`)
+
+| Event | From | Condition | Action |
+|---|---|---|---|
+| brief labeled `factory:build` | a person | brief has `factory:planned` | 2+ tickets: create `feature/<brief>` from `main`; start every ticket whose dependencies are closed (**coder** r1 `ready`) |
+| ticket PR **merged** into `feature/<brief>` | anyone | ticket branch `factory/<n>` | close the ticket (`factory:done`); start tickets whose dependencies are now all closed; after the last one, open the **feature PR** `feature/<brief>` → `main` (`Closes #<brief>`) |
+| review **approved** by the reviewer bot on a PR into `feature/*` | reviewer bot | on the PR head | up to date: **the factory merges it** (squash); behind: update the PR from its base first (conflict → **coder** resolves) |
+| CI green after only GitHub-made merges (committer `web-flow`) since the reviewer's verdict | | | no new review: PR into `feature/*` → merge; PR into `main` with `factory:approved` → nothing |
+| CI on a **push** to `feature/*` | | red | brief gets `needs-human`; no more tickets start |
+| CI green on the feature PR | | | **reviewer** on the brief's thread: the **final pass** (spec requirement table, cross-ticket consistency) |
+| final pass approves / requests changes | reviewer bot | | `factory:approved` on the brief (a person reviews and merges into `main`) / the **brief's coder** fixes on `feature/<brief>` (rounds and limit as for tickets) |
+
+- Dependencies come from the plan's front matter on `main` and the tickets' `factory-plan` markers, never from free text.
+- Branch and base are decided by the agent workflow from GitHub facts: the brief's own thread works on `feature/<brief>` (into `main`); a ticket of a brief whose feature branch exists works on `factory/<n>` into `feature/<brief>`; one-ticket briefs and plain tickets go into `main`. The guard and secret scan compare against that base.
+- Merges, PR updates and the feature PR use the coder app's token (events made with `GITHUB_TOKEN` trigger no workflows).
+- Router decisions about several things at once are `batch` decisions with `items`.
+
 Stage paths: spec `docs/specs/`, architect `docs/adr/` or `docs/specs/` (its Architecture section), planner `docs/plans/`. Earlier approvals show as `DISMISSED` after a push (branch protection), and still count as "the previous approval". Labeling a ticket `factory:ready` is refused on a brief.
 
 **Round** = number of "changes requested" reviews on the PR (by the reviewer bot or a person), plus 1. The **round limit** counts only the reviewer bot's requests.
@@ -69,6 +86,7 @@ Stage paths: spec `docs/specs/`, architect `docs/adr/` or `docs/specs/` (its Arc
 | `factory:needs-answers` | The spec asked questions on the brief; reply there | agent workflow (removed by the router on reply) |
 | `factory:needs-approval` | A design role finished its part; the design PR waits for the person's review | agent workflow (removed by the router on the review) |
 | `factory:approved` on a brief | The plan is approved; waiting for the person to merge | router |
+| `factory:build` | Start a planned brief's tickets in dependency order (approach B) | a person |
 | `factory:planned` | Ticket created from a merged plan (or a brief whose plan was merged); mark `factory:ready` to start | plan workflow |
 
 Agents never set labels. **A person's turn** is any of: `needs-human`, `needs-answers`, `needs-approval`, or `approved` with an open PR. The console's "Needs you" list, Board chips and ticket banners all derive it from these labels.

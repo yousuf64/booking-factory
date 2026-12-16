@@ -49,7 +49,9 @@ function Documents({ docs }: { docs: DocFile[] }) {
 function BriefTickets({ tickets }: { tickets: Ticket[] }) {
   return (
     <section className="card card-pad">
-      <h2 className="section-title" style={{ fontSize: 18 }}>Tickets from the plan</h2>
+      <h2 className="section-title" style={{ fontSize: 18 }}>
+        Tickets from the plan{tickets.length > 0 ? ` · ${tickets.filter((c) => c.state === "closed").length}/${tickets.length} merged` : ""}
+      </h2>
       {tickets.length === 0 ? (
         <div className="empty">Created when you merge the design PR.</div>
       ) : (

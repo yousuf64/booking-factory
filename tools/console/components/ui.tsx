@@ -34,6 +34,8 @@ const STAGE_COLORS: Record<Stage, string> = {
   architecture: "var(--green-soft)",
   plan: "var(--cream)",
   tickets_created: "var(--green)",
+  delivery: "var(--blue-soft)",
+  final_review: "var(--orange-soft)",
 };
 
 export function stageColor(stage: Stage): string {
@@ -92,6 +94,7 @@ export const TURN_STYLE: Record<YourTurn["kind"], { chip: string; bg: string; ro
   answer: { chip: "Answer", bg: "var(--yellow)", row: "var(--cream)" },
   review: { chip: "Review", bg: "var(--purple)", row: "var(--white)" },
   merge: { chip: "Merge", bg: "var(--green)", row: "var(--green-soft)" },
+  start: { chip: "Start", bg: "var(--blue)", row: "var(--blue-soft)" },
 };
 
 export function TurnChip({ turn }: { turn: YourTurn }) {

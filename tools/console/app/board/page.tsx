@@ -5,8 +5,10 @@ import { ErrorBox, Loading, TurnChip, stageColor } from "@/components/ui";
 import { BRIEF_STAGES, STAGES, isBrief, yourTurn } from "@/lib/data/derive.ts";
 import type { Snapshot, Stage, Ticket } from "@/lib/data/types.ts";
 
-function Card({ t }: { t: Ticket }) {
+function Card({ t, all }: { t: Ticket; all: Ticket[] }) {
   const turn = yourTurn(t);
+  const kids = (t.children ?? []).map((c) => all.find((x) => x.number === c)).filter(Boolean) as Ticket[];
+  const merged = kids.filter((k) => k.state === "closed").length;
   return (
     <Link href={`/threads/${t.number}`} className="card" style={{ boxShadow: "4px 4px 0 var(--ink)", padding: 12, textDecoration: "none", display: "flex", flexDirection: "column", gap: 6 }}>
       <span className="mono" style={{ fontSize: 12, fontWeight: 700 }}>
@@ -22,13 +24,17 @@ function Card({ t }: { t: Ticket }) {
           </span>
         )}
         {!isBrief(t) && t.pr?.lastReviewState && <span className="chip" style={{ background: "var(--white)" }}>{t.pr.lastReviewState.replace("_", " ").toLowerCase()}</span>}
-        {isBrief(t) && t.children && t.children.length > 0 && <span className="chip" style={{ background: "var(--white)" }}>{t.children.length} tickets</span>}
+        {isBrief(t) && kids.length > 0 && (
+          <span className="chip" style={{ background: "var(--white)" }}>
+            {t.stage === "tickets_created" ? `${kids.length} tickets` : `${merged}/${kids.length} merged`}
+          </span>
+        )}
       </span>
     </Link>
   );
 }
 
-function Lane({ stages, tickets }: { stages: { stage: Stage; label: string; needsPerson?: boolean }[]; tickets: Ticket[] }) {
+function Lane({ stages, tickets, all }: { stages: { stage: Stage; label: string; needsPerson?: boolean }[]; tickets: Ticket[]; all: Ticket[] }) {
   return (
     <div style={{ display: "flex", gap: 18, overflowX: "auto", paddingBottom: 12 }}>
       {stages.map((s) => {
@@ -39,7 +45,7 @@ function Lane({ stages, tickets }: { stages: { stage: Stage; label: string; need
               <span>{s.needsPerson ? "● " : ""}{s.label.toUpperCase()}</span>
               <span style={{ background: "var(--white)", border: "2px solid var(--ink)", padding: "0 8px", fontSize: 14 }}>{inStage.length}</span>
             </div>
-            {inStage.map((t) => <Card key={t.number} t={t} />)}
+            {inStage.map((t) => <Card key={t.number} t={t} all={all} />)}
           </div>
         );
       })}
@@ -66,12 +72,12 @@ export default function Board() {
       {briefs.length > 0 && (
         <section>
           <h2 className="section-title" style={{ fontSize: 20 }}>Briefs</h2>
-          <Lane stages={BRIEF_STAGES} tickets={briefs} />
+          <Lane stages={BRIEF_STAGES} tickets={briefs} all={data.tickets} />
         </section>
       )}
       <section>
         {briefs.length > 0 && <h2 className="section-title" style={{ fontSize: 20 }}>Tickets</h2>}
-        <Lane stages={STAGES} tickets={tickets} />
+        <Lane stages={STAGES} tickets={tickets} all={data.tickets} />
       </section>
       {other.length > 0 && (
         <p style={{ margin: 0, fontSize: 13 }}>

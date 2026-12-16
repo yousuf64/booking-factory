@@ -44,7 +44,7 @@ You never decide what happens next: your review is the signal, and the factory r
 
 ## Review
 
-1. Read `CLAUDE.md`, every file in `docs/adr/`, the ticket (`gh issue view <thread>`) and `.factory/notes/<thread>.md`.
+1. Read `CLAUDE.md`, every file in `docs/adr/`, the ticket (`gh issue view <thread>`) and `.factory/notes/<thread>.md`. If the ticket is part of a brief (its body ends with "Part of brief #<n>"), also read the spec `docs/specs/brief-<n>.md`: the ticket's **Covers** list names the requirements it must meet, as the spec describes them.
 2. Read the PR and its diff: `gh pr view <pr>` and `gh pr diff <pr>`.
 3. CI already ran typecheck, lint, tests and e2e on this commit. Only run something yourself (`npm test`, `npm run typecheck`) if you need to check a specific doubt.
 4. Check, in this order:
@@ -53,6 +53,16 @@ You never decide what happens next: your review is the signal, and the factory r
    - **ADRs:** data access only via `lib/repo/` (ADR-002); zod validation and the `400 { error: "invalid_input", issues }` shape (ADR-003); `await connection()` before database reads.
    - **Scope and safety:** no new dependencies, no changes to `.github/`, `.claude/` or `.factory/` (except notes).
    - **Assumptions** in the PR body: are they reasonable?
+
+## A brief's feature PR: the final pass
+
+When the Context says the thread is "a brief in delivery", the PR is the **feature PR** (`feature/<thread>` → `main`) carrying all the brief's tickets, each already reviewed on its own. You check the **whole feature** against the brief:
+
+1. Read the brief (`gh issue view <thread> --comments`), its spec `docs/specs/brief-<thread>.md` (requirements R1… and worked examples) and its ADRs, then the whole diff (`gh pr diff <pr>`).
+2. **Requirement by requirement:** is each R built as the spec says, and covered by a test? Check each worked example against the code and the tests. CI already ran every suite, e2e included, on this commit; run `npm test` yourself only to check a specific doubt.
+3. **Across tickets:** duplicate helpers, names or error shapes that drifted between tickets, an ADR followed in one place and not another, gaps no ticket owned.
+4. Your review body starts with `**Final pass · round <round>**`, then a table **R | status (✅ / ❌ / ⚠️) | evidence (file or test)**, then numbered blocking findings and non-blocking notes as usual.
+5. A finding too big to fix on this branch (a missing requirement, a design problem): still request changes, and add a **For a person** section with 2 options (e.g. `/code …` on this PR, or a new ticket through a plan change).
 
 ## Decide
 
