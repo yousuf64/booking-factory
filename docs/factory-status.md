@@ -2,7 +2,7 @@
 
 The state of the agentic software factory POC: what's built, what's decided, what's been proven, and what's next. **Update this file at the end of each piece of work.**
 
-_Last updated: 2026-12-16 (plan after slice 2: two ways in, delivery for briefs, self-review, lights-out)_
+_Last updated: 2026-12-16 (plan after slice 2: two ways in, delivery for briefs, self-review, lights-out, agent conversations)_
 
 ## In one paragraph
 
@@ -42,6 +42,7 @@ A ticket labeled `factory:ready` is implemented by a **coder** agent, checked by
 | 4b | Self-review spike (subagent limits, hooks, cost), then fresh-eye self-review per role | ⬜ Planned |
 | 4c | Delivery: fewest-tickets planner, one-ticket briefs straight to `main`, approach B (feature branch, factory merges tickets, final pass, one human merge) for 2+ tickets | ⬜ Planned |
 | 4d | Lights-out track: risk rules, gate modes (`human` → `review` → `notify` → `dark`), agent design review, reconciler, budget caps, notifications, audit view | ⬜ Planned, after 4b and 4c |
+| 4e | Console: agent conversations (transcript view, sessions, nested subagents, links from the timeline) | ⬜ Planned |
 
 ## Test matrix (slice 1, on real tickets)
 
@@ -206,6 +207,14 @@ The console shows each gate's track record (e.g. "the person approved 9 of the l
 
 Throughout, intent (the brief) and changes to the factory itself stay with a person.
 
+### Console: agent conversations
+
+Agents talk to each other and to people only through GitHub; the ticket and brief timeline already weaves that together. Inside a run, the full transcript is in the trace artifact (assistant text and thinking, every tool call and result, system messages, the final report), but the run page only shows a numbered list of tool calls, counts per tool and the final text. Planned:
+- **Transcript view** on the run page, chat-style: the Context block the factory gave the agent, the agent's messages and thinking, tool calls as expandable cards (input and result), denied or failed calls in red, turn numbers.
+- **Session view:** runs that resumed one session (e.g. the spec's two rounds on #9) stitched into one conversation, each run marked.
+- **Subagents nested** (with self-review): the review subagent's conversation inside the author's run, with its findings and what the author did with each.
+- **Links from the timeline** straight to the run's transcript.
+
 ## Decisions log
 
 | Date | Decision | Why |
@@ -250,6 +259,7 @@ Throughout, intent (the brief) and changes to the factory itself stay with a per
 - **PR #2** (ticket #1, from the old orchestrated model) is still open: merge or close it. It now also carries the check comments and three test runs.
 - A reviewer sent to a commit it already reviewed (only possible via `/review`) may report without submitting a review, which is flagged as `no_review`. Seen during the watchdog check; harmless, but `/review` on an unchanged commit should probably be a no-op.
 - **Compound Bash commands** are denied by the coder's allow list and waste turns (seen in the console).
+- **Agent thinking is published:** traces (artifacts) include the agents' thinking blocks, and the repo is public, so anyone signed in to GitHub can download them. All traces were scanned for secrets when going public (clean). Option: strip thinking before upload (then the console can't show it either).
 - Console: `npm run dev` hasn't been tried outside the preview sandbox; first live load of a ticket timeline takes ~10–15 s.
 
 ## Next
