@@ -1,0 +1,245 @@
+{
+ "run": {
+  "runId": 49612106197,
+  "workflow": "Factory agent",
+  "title": "reviewer · #3 · r1",
+  "event": "repository_dispatch",
+  "actor": "github-actions[bot]",
+  "status": "completed",
+  "conclusion": "success",
+  "createdAt": "2026-12-15T18:13:07Z",
+  "updatedAt": "2026-12-15T18:14:33Z",
+  "url": "https://github.com/yousuf64/booking-factory/actions/runs/49612106197",
+  "headBranch": "main",
+  "headSha": "cb1e283eef6f81a099b4e78bea2199a652d0460b",
+  "role": "reviewer",
+  "thread": 3,
+  "round": 1,
+  "ciFix": false,
+  "record": {
+   "v": 1,
+   "thread": 3,
+   "role": "reviewer",
+   "round": 1,
+   "run_id": "49612106197",
+   "trigger": "ci_green",
+   "route_run": "49612041801",
+   "bot": "booking-factory-reviewer[bot]",
+   "session": "fresh",
+   "session_id": "24c4e79f-3484-4bd5-9801-becf821d45e8",
+   "turns": 8,
+   "duration_s": 23,
+   "outcome": "ok",
+   "failure": null,
+   "reason": "",
+   "facts": {
+    "head_before": "4754b4abef0d54ffa6e32b78d04f34decfa1419c",
+    "head_after": "4754b4abef0d54ffa6e32b78d04f34decfa1419c",
+    "review": {
+     "commit_id": "4754b4abef0d54ffa6e32b78d04f34decfa1419c",
+     "id": 6357384748,
+     "state": "APPROVED"
+    }
+   },
+   "started_at": "2026-12-15T18:13:12Z",
+   "report": {
+    "blocking": 0,
+    "summary": "I approved PR #4 in round 1 with no blocking findings. The PR adds `POST /api/bookings/{id}/cancel` for issue #3. It returns 200 `{ booking }`, 404 `not_found`, 409 `already_cancelled`, and a 400 in the ADR-003 shape for a bad id. The cancel logic is `cancelBooking` in `lib/repo/bookings.ts` (ADR-002): one conditional update, then a read of the booking. The route calls `await connection()` before reading. The ticket's integration and e2e tests are all there, plus a unit test for the id schema. There are no new dependencies and nothing changes outside scope; `better-sqlite3` was already a dependency. The assumptions are reasonable. I left two non-blocking notes. First, the e2e test inserts rows with raw SQL, so it depends on the table's columns and date format; it should seed through a create endpoint once one exists. Second, the update and the read in `cancelBooking` could be wrapped in a transaction to remove a small gap if bookings can ever be deleted."
+   }
+  }
+ },
+ "decision": {
+  "action": "dispatch",
+  "rule": "ci_green",
+  "reason": "CI green on a coder commit",
+  "thread": "3",
+  "role": "reviewer",
+  "round": "1",
+  "trigger": "ci_green",
+  "sha": "4754b4abef0d54ffa6e32b78d04f34decfa1419c",
+  "add": [
+   "factory:stage/review"
+  ],
+  "remove": [
+   "factory:stage/building"
+  ],
+  "route_run": "49612041801",
+  "event": "workflow_run",
+  "sender": "booking-factory-coder[bot]"
+ },
+ "steps": [
+  {
+   "name": "Validate payload",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Create role token",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 2
+  },
+  {
+   "name": "Bot identity",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Snapshot before",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Run actions/checkout@v4",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Read role from main",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Run actions/setup-node@v4",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 2
+  },
+  {
+   "name": "Run npm ci",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 24
+  },
+  {
+   "name": "Playwright browser",
+   "status": "completed",
+   "conclusion": "skipped",
+   "seconds": 0
+  },
+  {
+   "name": "Restore session",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Build context and arguments",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Run Claude",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 42
+  },
+  {
+   "name": "Save session id",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Save session",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Collect facts",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 2
+  },
+  {
+   "name": "Guard check",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Classify outcome",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Flag for a person",
+   "status": "completed",
+   "conclusion": "skipped",
+   "seconds": 0
+  },
+  {
+   "name": "Run record",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Upload run record",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Upload trace",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  }
+ ],
+ "trace": {
+  "toolCounts": {
+   "Bash": 5,
+   "Write": 1,
+   "StructuredOutput": 1
+  },
+  "steps": [
+   {
+    "n": 1,
+    "tool": "Bash",
+    "summary": "cd /home/runner/work/booking-factory/booking-factory; ls docs/adr; cat docs/adr/*; gh issue view 3; cat .fact…"
+   },
+   {
+    "n": 2,
+    "tool": "Bash",
+    "summary": "cd /home/runner/work/booking-factory/booking-factory; git fetch -q origin pull/4/head && git diff --stat HEAD…",
+    "isError": true
+   },
+   {
+    "n": 3,
+    "tool": "Bash",
+    "summary": "cd /home/runner/work/booking-factory/booking-factory; git log --oneline -2; grep -n \"sqlite\\|types\" package.j…"
+   },
+   {
+    "n": 4,
+    "tool": "Bash",
+    "summary": "cd /tmp && cat > review-4.md <<'EOF' **Reviewer · round 1** All acceptance criteria are met and I have no blo…",
+    "isError": true
+   },
+   {
+    "n": 5,
+    "tool": "Write",
+    "summary": "/tmp/review-4.md"
+   },
+   {
+    "n": 6,
+    "tool": "Bash",
+    "summary": "gh pr review 4 --repo yousuf64/booking-factory --approve --body-file /tmp/review-4.md"
+   },
+   {
+    "n": 7,
+    "tool": "StructuredOutput",
+    "summary": "returned its report"
+   }
+  ],
+  "finalText": "{\"blocking\":0,\"summary\":\"I approved PR #4 in round 1 with no blocking findings. The PR adds `POST /api/bookings/{id}/cancel` for issue #3. It returns 200 `{ booking }`, 404 `not_found`, 409 `already_cancelled`, and a 400 in the ADR-003 shape for a bad id. The cancel logic is `cancelBooking` in `lib/repo/bookings.ts` (ADR-002): one conditional update, then a read of the booking. The route calls `await connection()` before reading. The ticket's integration and e2e tests are all there, plus a unit test for the id schema. There are no new dependencies and nothing changes outside scope; `better-sqlite3` was already a dependency. The assumptions are reasonable. I left two non-blocking notes. First, the e2e test inserts rows with raw SQL, so it depends on the table's columns and date format; it should seed through a create endpoint once one exists. Second, the update and the read in `cancelBooking` could be wrapped in a transaction to remove a small gap if bookings can ever be deleted.\"}"
+ }
+}

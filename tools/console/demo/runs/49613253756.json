@@ -1,0 +1,306 @@
+{
+ "run": {
+  "runId": 49613253756,
+  "workflow": "Factory agent",
+  "title": "coder · #5 · r1",
+  "event": "repository_dispatch",
+  "actor": "github-actions[bot]",
+  "status": "completed",
+  "conclusion": "success",
+  "createdAt": "2026-12-15T18:18:38Z",
+  "updatedAt": "2026-12-15T18:22:08Z",
+  "url": "https://github.com/yousuf64/booking-factory/actions/runs/49613253756",
+  "headBranch": "main",
+  "headSha": "cb1e283eef6f81a099b4e78bea2199a652d0460b",
+  "role": "coder",
+  "thread": 5,
+  "round": 1,
+  "ciFix": false,
+  "record": {
+   "v": 1,
+   "thread": 5,
+   "role": "coder",
+   "round": 1,
+   "run_id": "49613253756",
+   "trigger": "ready",
+   "route_run": "49613205979",
+   "bot": "booking-factory-coder[bot]",
+   "session": "fresh",
+   "session_id": "151ec248-c931-4abd-a4c8-b9e734a55b57",
+   "turns": 20,
+   "duration_s": 121,
+   "outcome": "ok",
+   "failure": null,
+   "reason": "",
+   "facts": {
+    "head_before": "",
+    "head_after": "7f2f95c5a373f3fcadff39de75f596ad2c89f8a5",
+    "review": {
+     "commit_id": null,
+     "id": null,
+     "state": null
+    }
+   },
+   "started_at": "2026-12-15T18:18:44Z",
+   "report": {
+    "outcome": "pushed",
+    "summary": "I added `POST /api/bookings` on branch `factory/5` and opened PR #6. Typecheck, lint, unit and integration tests (22) and e2e tests (6) all pass locally. A valid request creates a `confirmed` booking and returns `201 { booking }` with a `Location: /api/bookings/{id}` header. Bad input returns `400 { error: \"invalid_input\", issues }`, and an overlap returns `409 { error: \"overlap\", conflictingId }`. The existing zod schema now also rejects bookings longer than 8 hours (issue on `endsAt`) and start or end times that are not on a 15-minute boundary with zero seconds (issue on the field at fault); `guestName` and `room` are still trimmed. In the repository layer, `createBooking` checks for overlaps and inserts in one transaction. Only confirmed bookings in the same room count, and bookings that just touch are allowed. It returns either the new booking or the conflicting booking's id. An integration test sends two overlapping requests at the same time and checks that exactly one succeeds. Choices the ticket didn't specify are listed in the PR and in `.factory/notes/5.md`: the response is wrapped as `{ booking }`, exactly 8 hours is allowed, a body that isn't JSON gets the same 400, and room names are matched case-sensitively. One gap is left open: the `Location` header points to `GET /api/bookings/{id}`, which doesn't exist yet and is outside this ticket."
+   }
+  }
+ },
+ "decision": {
+  "action": "dispatch",
+  "rule": "ready_label",
+  "reason": "ready label added by a person",
+  "thread": "5",
+  "role": "coder",
+  "round": "1",
+  "trigger": "ready",
+  "add": [
+   "factory:stage/building"
+  ],
+  "remove": [
+   "factory:ready",
+   "factory:needs-human",
+   "factory:approved"
+  ],
+  "route_run": "49613205979",
+  "event": "issues",
+  "sender": "yousuf64"
+ },
+ "steps": [
+  {
+   "name": "Validate payload",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Create role token",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Bot identity",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Snapshot before",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Run actions/checkout@v4",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Read role from main",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Run actions/setup-node@v4",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 3
+  },
+  {
+   "name": "Run npm ci",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 24
+  },
+  {
+   "name": "Playwright browser",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 21
+  },
+  {
+   "name": "Restore session",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Build context and arguments",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Run Claude",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 141
+  },
+  {
+   "name": "Save session id",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Save session",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Collect facts",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 3
+  },
+  {
+   "name": "Guard check",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Classify outcome",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Flag for a person",
+   "status": "completed",
+   "conclusion": "skipped",
+   "seconds": 0
+  },
+  {
+   "name": "Run record",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Upload run record",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Upload trace",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  }
+ ],
+ "trace": {
+  "toolCounts": {
+   "Bash": 10,
+   "Write": 7,
+   "Edit": 1,
+   "StructuredOutput": 1
+  },
+  "steps": [
+   {
+    "n": 1,
+    "tool": "Bash",
+    "summary": "ls docs/adr && cat docs/adr/*.md .factory/contract.md && gh issue view 5 && ls .factory/notes/ ; git status; …"
+   },
+   {
+    "n": 2,
+    "tool": "Bash",
+    "summary": "git ls-files | grep -v '^\\.github\\|^\\.factory\\|^\\.claude\\|^public' ; cat app/api/bookings/route.ts lib/repo/*…"
+   },
+   {
+    "n": 3,
+    "tool": "Bash",
+    "summary": "cat tests/integration/bookings-repo.test.ts tests/setup/test-db.ts tests/unit/booking-validation.test.ts test…"
+   },
+   {
+    "n": 4,
+    "tool": "Bash",
+    "summary": "git checkout -b factory/5 && ls node_modules/next/dist/docs/app/ && grep -ril \"route handler\" node_modules/ne…"
+   },
+   {
+    "n": 5,
+    "tool": "Bash",
+    "summary": "grep -n \"POST\\|request.json\\|NextRequest\" node_modules/next/dist/docs/app/getting-started/route-handlers.md |…"
+   },
+   {
+    "n": 6,
+    "tool": "Write",
+    "summary": "lib/validation/booking.ts"
+   },
+   {
+    "n": 7,
+    "tool": "Write",
+    "summary": "lib/repo/bookings.ts"
+   },
+   {
+    "n": 8,
+    "tool": "Write",
+    "summary": "app/api/bookings/route.ts"
+   },
+   {
+    "n": 9,
+    "tool": "Bash",
+    "summary": "cat >> tests/unit/booking-validation.test.ts <<'EOF' describe(\"bookingInputSchema · 8-hour limit\", () => { it…",
+    "isError": true
+   },
+   {
+    "n": 10,
+    "tool": "Edit",
+    "summary": "tests/unit/booking-validation.test.ts"
+   },
+   {
+    "n": 11,
+    "tool": "Write",
+    "summary": "tests/integration/bookings-repo.test.ts"
+   },
+   {
+    "n": 12,
+    "tool": "Write",
+    "summary": "tests/e2e/bookings-api.spec.ts"
+   },
+   {
+    "n": 13,
+    "tool": "Bash",
+    "summary": "npm run typecheck 2>&1 | tail -5 && npm run lint 2>&1 | tail -5 && npm test 2>&1 | tail -15"
+   },
+   {
+    "n": 14,
+    "tool": "Bash",
+    "summary": "CI=1 npm run test:e2e 2>&1 | tail -20; git status --short"
+   },
+   {
+    "n": 15,
+    "tool": "Write",
+    "summary": ".factory/notes/5.md"
+   },
+   {
+    "n": 16,
+    "tool": "Bash",
+    "summary": "git add -A && git status --short && git commit -q -F - <<'EOF' Create a booking via POST /api/bookings - Vali…"
+   },
+   {
+    "n": 17,
+    "tool": "Write",
+    "summary": "/tmp/pr5.md"
+   },
+   {
+    "n": 18,
+    "tool": "Bash",
+    "summary": "gh pr create --base main --head factory/5 --title \"Create a booking via the API (#5)\" --body-file /tmp/pr5.md"
+   },
+   {
+    "n": 19,
+    "tool": "StructuredOutput",
+    "summary": "returned its report"
+   }
+  ],
+  "finalText": "{\"outcome\":\"pushed\",\"summary\":\"I added `POST /api/bookings` on branch `factory/5` and opened PR #6. Typecheck, lint, unit and integration tests (22) and e2e tests (6) all pass locally. A valid request creates a `confirmed` booking and returns `201 { booking }` with a `Location: /api/bookings/{id}` header. Bad input returns `400 { error: \\\"invalid_input\\\", issues }`, and an overlap returns `409 { error: \\\"overlap\\\", conflictingId }`. The existing zod schema now also rejects bookings longer than 8 hours (issue on `endsAt`) and start or end times that are not on a 15-minute boundary with zero seconds (issue on the field at fault); `guestName` and `room` are still trimmed. In the repository layer, `createBooking` checks for overlaps and inserts in one transaction. Only confirmed bookings in the same room count, and bookings that just touch are allowed. It returns either the new booking or the conflicting booking's id. An integration test sends two overlapping requests at the same time and checks that exactly one succeeds. Choices the ticket didn't specify are listed in the PR and in `.factory/notes/5.md`: the response is wrapped as `{ booking }`, exactly 8 hours is allowed, a body that isn't JSON gets the same 400, and room names are matched case-sensitively. One gap is left open: the `Location` header points to `GET /api/bookings/{id}`, which doesn't exist yet and is outside this ticket.\"}"
+ }
+}

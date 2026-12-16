@@ -1,0 +1,185 @@
+{
+ "run": {
+  "runId": 49592477145,
+  "workflow": "Factory agent",
+  "title": "reviewer · #1 · r2",
+  "event": "repository_dispatch",
+  "actor": "github-actions[bot]",
+  "status": "completed",
+  "conclusion": "success",
+  "createdAt": "2026-12-15T16:41:19Z",
+  "updatedAt": "2026-12-15T16:42:42Z",
+  "url": "https://github.com/yousuf64/booking-factory/actions/runs/49592477145",
+  "headBranch": "main",
+  "headSha": "6f50ff177d60a26f4d4f35c7b48e832675e12d03",
+  "role": "reviewer",
+  "thread": 1,
+  "round": 2,
+  "ciFix": false,
+  "record": {
+   "v": 0,
+   "thread": 1,
+   "role": "reviewer",
+   "round": 2,
+   "run_id": "49592477145",
+   "trigger": "comment",
+   "session": "resumed",
+   "session_id": "839a9160-9c6e-47fe-bd40-5473fca7c75a",
+   "turns": 7,
+   "duration_s": 21,
+   "outcome": "approved",
+   "failure": null,
+   "started_at": "2026-12-15T16:41:24Z",
+   "structured": {
+    "decision": "approve",
+    "blocking": 0,
+    "summary": "Round 2 was triggered by the owner's `/review` comment. The PR head is still `3d8e1fa`, the same commit I approved in round 1, so nothing has changed. I re-ran typecheck, lint and the unit/integration tests, and all pass (6 tests). Round 1 had no blocking findings, and with no new code there are none to add. The PR still meets ticket #1: `listUpcomingBookings(now)` lives in `lib/repo/`, the home page reads it after `await connection()` inside Suspense, the empty state shows \"No upcoming bookings\", there are integration and e2e tests, and `GET /api/bookings` is unchanged. I posted a round-2 approval comment."
+   }
+  }
+ },
+ "steps": [
+  {
+   "name": "Validate payload",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Find branch and PR",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Run actions/checkout@v4",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Read role config (from main)",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Run actions/setup-node@v4",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 3
+  },
+  {
+   "name": "Run npm ci",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 24
+  },
+  {
+   "name": "Playwright browser",
+   "status": "completed",
+   "conclusion": "skipped",
+   "seconds": 0
+  },
+  {
+   "name": "Stage label",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 2
+  },
+  {
+   "name": "Restore session",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Build prompt and arguments",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Run Claude",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 39
+  },
+  {
+   "name": "Keep session id",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Save session",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Run record",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Upload run record",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Upload trace",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Start next stage",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 2
+  }
+ ],
+ "trace": {
+  "toolCounts": {
+   "Bash": 5,
+   "StructuredOutput": 1
+  },
+  "steps": [
+   {
+    "n": 1,
+    "tool": "Bash",
+    "summary": "cd /home/runner/work/booking-factory/booking-factory; git fetch -q origin; git log --oneline origin/factory/1…",
+    "isError": true
+   },
+   {
+    "n": 2,
+    "tool": "Bash",
+    "summary": "gh pr view 2 --repo yousuf64/booking-factory --comments",
+    "isError": true
+   },
+   {
+    "n": 3,
+    "tool": "Bash",
+    "summary": "gh pr view 2 --repo yousuf64/booking-factory --json commits,comments,reviews"
+   },
+   {
+    "n": 4,
+    "tool": "Bash",
+    "summary": "npm run typecheck 2>&1 | tail -3 && npm run lint 2>&1 | tail -3 && npm test 2>&1 | grep -E \"Test Files|Tests \""
+   },
+   {
+    "n": 5,
+    "tool": "Bash",
+    "summary": "gh pr review 2 --repo yousuf64/booking-factory --comment --body \"$(cat <<'EOF' **Reviewer · round 2 · ✅ Appro…"
+   },
+   {
+    "n": 6,
+    "tool": "StructuredOutput",
+    "summary": "returned its report"
+   }
+  ],
+  "finalText": "{\"decision\":\"approve\",\"blocking\":0,\"summary\":\"Round 2 was triggered by the owner's `/review` comment. The PR head is still `3d8e1fa`, the same commit I approved in round 1, so nothing has changed. I re-ran typecheck, lint and the unit/integration tests, and all pass (6 tests). Round 1 had no blocking findings, and with no new code there are none to add. The PR still meets ticket #1: `listUpcomingBookings(now)` lives in `lib/repo/`, the home page reads it after `await connection()` inside Suspense, the empty state shows \\\"No upcoming bookings\\\", there are integration and e2e tests, and `GET /api/bookings` is unchanged. I posted a round-2 approval comment.\"}"
+ }
+}

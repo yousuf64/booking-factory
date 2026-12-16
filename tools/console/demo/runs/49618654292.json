@@ -1,0 +1,239 @@
+{
+ "run": {
+  "runId": 49618654292,
+  "workflow": "Factory agent",
+  "title": "reviewer · #5 · r2",
+  "event": "repository_dispatch",
+  "actor": "github-actions[bot]",
+  "status": "completed",
+  "conclusion": "success",
+  "createdAt": "2026-12-15T18:44:49Z",
+  "updatedAt": "2026-12-15T18:46:06Z",
+  "url": "https://github.com/yousuf64/booking-factory/actions/runs/49618654292",
+  "headBranch": "main",
+  "headSha": "f59cf466e032c59537e0187b371844ac544e8e1f",
+  "role": "reviewer",
+  "thread": 5,
+  "round": 2,
+  "ciFix": false,
+  "record": {
+   "v": 1,
+   "thread": 5,
+   "role": "reviewer",
+   "round": 2,
+   "run_id": "49618654292",
+   "trigger": "ci_green",
+   "route_run": "49618599268",
+   "bot": "booking-factory-reviewer[bot]",
+   "session": "resumed",
+   "session_id": "16153edd-5f76-4433-9fbf-6bd5d4cd64a7",
+   "turns": 7,
+   "duration_s": 13,
+   "outcome": "ok",
+   "failure": null,
+   "reason": "",
+   "facts": {
+    "head_before": "9d5a05d04c0403e06dd4c6c5162eb50dca183932",
+    "head_after": "9d5a05d04c0403e06dd4c6c5162eb50dca183932",
+    "review": {
+     "commit_id": "9d5a05d04c0403e06dd4c6c5162eb50dca183932",
+     "id": 6357896576,
+     "state": "APPROVED"
+    }
+   },
+   "started_at": "2026-12-15T18:44:56Z",
+   "report": {
+    "blocking": 0,
+    "summary": "I approved PR #6 at 9d5a05d (round 2 of 3) with no blocking findings, and nothing is left over from earlier rounds. My round-1 reviews had no blocking findings. The person's acceptance-criterion-7 request was fixed in f14fa93 with a 20-run concurrency test that checks for exactly one winner and a clean `overlap` for the loser. The new commit was written by the repo owner and changes only `.factory/notes/5.md`. It records their decision to keep room matching case-sensitive, because room names will come from a fixed list in a later ticket. That matches what the code already does, so no code change is needed. I raised no new non-blocking points. `.review-body.md`, the file I wrote the review body to, is still untracked in the working directory and can be deleted."
+   }
+  }
+ },
+ "decision": {
+  "action": "dispatch",
+  "rule": "ci_green",
+  "reason": "CI green on a commit by yousuf",
+  "thread": "5",
+  "role": "reviewer",
+  "round": "2",
+  "trigger": "ci_green",
+  "sha": "9d5a05d04c0403e06dd4c6c5162eb50dca183932",
+  "add": [
+   "factory:stage/review"
+  ],
+  "remove": [
+   "factory:stage/building",
+   "factory:approved"
+  ],
+  "route_run": "49618599268",
+  "event": "workflow_run",
+  "sender": "yousuf64"
+ },
+ "steps": [
+  {
+   "name": "Validate payload",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Create role token",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Bot identity",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Snapshot before",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Run actions/checkout@v4",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Read role from main",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Run actions/setup-node@v4",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 3
+  },
+  {
+   "name": "Run npm ci",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 22
+  },
+  {
+   "name": "Playwright browser",
+   "status": "completed",
+   "conclusion": "skipped",
+   "seconds": 0
+  },
+  {
+   "name": "Restore session",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Build context and arguments",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Run Claude",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 30
+  },
+  {
+   "name": "Save session id",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Save session",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Collect facts",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 2
+  },
+  {
+   "name": "Guard check",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Classify outcome",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Flag for a person",
+   "status": "completed",
+   "conclusion": "skipped",
+   "seconds": 0
+  },
+  {
+   "name": "Run record",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Upload run record",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Upload trace",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  }
+ ],
+ "trace": {
+  "toolCounts": {
+   "Bash": 4,
+   "Write": 1,
+   "StructuredOutput": 1
+  },
+  "steps": [
+   {
+    "n": 1,
+    "tool": "Bash",
+    "summary": "gh pr view 6 --json commits,reviews,comments --jq '{commits: [.commits[] | {oid: .oid[0:7], msg: .messageHead…"
+   },
+   {
+    "n": 2,
+    "tool": "Bash",
+    "summary": "git show 9d5a05d04c0403e06dd4c6c5162eb50dca183932"
+   },
+   {
+    "n": 3,
+    "tool": "Bash",
+    "summary": "gh issue view 5 --comments"
+   },
+   {
+    "n": 4,
+    "tool": "Write",
+    "summary": ".review-body.md"
+   },
+   {
+    "n": 5,
+    "tool": "Bash",
+    "summary": "gh pr review 6 --approve --body-file .review-body.md"
+   },
+   {
+    "n": 6,
+    "tool": "StructuredOutput",
+    "summary": "returned its report"
+   }
+  ],
+  "finalText": "{\"blocking\":0,\"summary\":\"I approved PR #6 at 9d5a05d (round 2 of 3) with no blocking findings, and nothing is left over from earlier rounds. My round-1 reviews had no blocking findings. The person's acceptance-criterion-7 request was fixed in f14fa93 with a 20-run concurrency test that checks for exactly one winner and a clean `overlap` for the loser. The new commit was written by the repo owner and changes only `.factory/notes/5.md`. It records their decision to keep room matching case-sensitive, because room names will come from a fixed list in a later ticket. That matches what the code already does, so no code change is needed. I raised no new non-blocking points. `.review-body.md`, the file I wrote the review body to, is still untracked in the working directory and can be deleted.\"}"
+ }
+}

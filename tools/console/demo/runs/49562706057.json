@@ -1,0 +1,284 @@
+{
+ "run": {
+  "runId": 49562706057,
+  "workflow": "Factory agent",
+  "title": "coder · #1 · r1",
+  "event": "repository_dispatch",
+  "actor": "github-actions[bot]",
+  "status": "completed",
+  "conclusion": "success",
+  "createdAt": "2026-12-15T14:25:50Z",
+  "updatedAt": "2026-12-15T14:28:53Z",
+  "url": "https://github.com/yousuf64/booking-factory/actions/runs/49562706057",
+  "headBranch": "main",
+  "headSha": "bd00e7ac32b6315b3f39d2ac0d515e4bea8b0ad2",
+  "role": "coder",
+  "thread": 1,
+  "round": 1,
+  "ciFix": false,
+  "record": {
+   "v": 0,
+   "thread": 1,
+   "role": "coder",
+   "round": 1,
+   "run_id": "49562706057",
+   "trigger": "ready",
+   "session": "fresh",
+   "session_id": "a718567a-40d5-47d5-83ba-877718374058",
+   "turns": 27,
+   "duration_s": 82,
+   "outcome": "pr_opened",
+   "failure": null,
+   "started_at": "2026-12-15T14:25:56Z",
+   "structured": {
+    "outcome": "pr_opened",
+    "pr_number": 2,
+    "summary": "Opened PR #2 (branch factory/1) for #1. I added `listUpcomingBookings(now)` to `lib/repo/bookings.ts`. It returns confirmed bookings that start strictly after `now`, soonest first. The home page now has an async `UpcomingBookings` server component inside `<Suspense>` that calls `await connection()` and then the repo function. It shows a table of guest, room, start and end (formatted in UTC), or \"No upcoming bookings\" when there are none. `GET /api/bookings` is unchanged. I added integration tests showing past and cancelled bookings are excluded, results are ordered by start time, and a booking starting exactly at `now` is left out. An e2e test checks the empty state on a fresh database. Typecheck, lint, unit/integration tests (6 passed) and e2e tests (3 passed, production build) all pass. Notes are in `.factory/notes/1.md`. They record the UTC display choice and the ignored Prisma upgrade notice under Open."
+   }
+  }
+ },
+ "steps": [
+  {
+   "name": "Validate payload",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Find branch and PR",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Run actions/checkout@v4",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Run actions/setup-node@v4",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 3
+  },
+  {
+   "name": "Run npm ci",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 28
+  },
+  {
+   "name": "Playwright browser (coder only)",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 36
+  },
+  {
+   "name": "Stage label",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 3
+  },
+  {
+   "name": "Restore session",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Build prompt and arguments",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Run Claude",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 101
+  },
+  {
+   "name": "Keep session id",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Save session",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Run record",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Upload run record",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Upload trace",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Start next stage",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  }
+ ],
+ "trace": {
+  "toolCounts": {
+   "Bash": 13,
+   "Grep": 1,
+   "Read": 1,
+   "Edit": 7,
+   "Write": 3,
+   "StructuredOutput": 1
+  },
+  "steps": [
+   {
+    "n": 1,
+    "tool": "Bash",
+    "summary": "gh issue view 1 && cat .factory/contract.md docs/adr/*.md && ls .factory/notes 2>/dev/null; git ls-files | gr…"
+   },
+   {
+    "n": 2,
+    "tool": "Bash",
+    "summary": "gh issue view 1 --comments | tail -20; for f in app/api/bookings/route.ts app/page.tsx lib/repo/bookings.ts l…",
+    "isError": true
+   },
+   {
+    "n": 3,
+    "tool": "Bash",
+    "summary": "gh issue view 1 --comments | tail -20; tail -n +1 app/api/bookings/route.ts app/page.tsx lib/repo/bookings.ts…"
+   },
+   {
+    "n": 4,
+    "tool": "Bash",
+    "summary": "git ls-remote origin 'factory/*'; ls node_modules/.bin | grep -E '^(next|prisma|playwright)$'; ls ~/.cache/ms…",
+    "isError": true
+   },
+   {
+    "n": 5,
+    "tool": "Bash",
+    "summary": "git ls-remote origin 'factory/*'"
+   },
+   {
+    "n": 6,
+    "tool": "Bash",
+    "summary": "ls /home/runner/work/booking-factory/booking-factory/node_modules/.bin"
+   },
+   {
+    "n": 7,
+    "tool": "Grep",
+    "summary": "await connection\\(\\)"
+   },
+   {
+    "n": 8,
+    "tool": "Read",
+    "summary": "node_modules/next/dist/docs/messages/blocking-prerender-dynamic.md"
+   },
+   {
+    "n": 9,
+    "tool": "Bash",
+    "summary": "git checkout -b factory/1"
+   },
+   {
+    "n": 10,
+    "tool": "Edit",
+    "summary": "lib/repo/bookings.ts"
+   },
+   {
+    "n": 11,
+    "tool": "Write",
+    "summary": "app/page.tsx"
+   },
+   {
+    "n": 12,
+    "tool": "Bash",
+    "summary": "python3 - <<'EOF' p='app/page.tsx' s=open(p).read() s=s.replace('''function formatRange(startsAt: Date, endsA…",
+    "isError": true
+   },
+   {
+    "n": 13,
+    "tool": "Edit",
+    "summary": "app/page.tsx"
+   },
+   {
+    "n": 14,
+    "tool": "Edit",
+    "summary": "app/page.tsx"
+   },
+   {
+    "n": 15,
+    "tool": "Edit",
+    "summary": "app/page.tsx"
+   },
+   {
+    "n": 16,
+    "tool": "Edit",
+    "summary": "tests/integration/bookings-repo.test.ts"
+   },
+   {
+    "n": 17,
+    "tool": "Edit",
+    "summary": "tests/integration/bookings-repo.test.ts"
+   },
+   {
+    "n": 18,
+    "tool": "Edit",
+    "summary": "tests/e2e/home.spec.ts"
+   },
+   {
+    "n": 19,
+    "tool": "Bash",
+    "summary": "npm run typecheck 2>&1 | tail -15 && npm run lint 2>&1 | tail -15 && npm test 2>&1 | tail -20"
+   },
+   {
+    "n": 20,
+    "tool": "Bash",
+    "summary": "CI=1 npm run test:e2e 2>&1 | tail -40"
+   },
+   {
+    "n": 21,
+    "tool": "Write",
+    "summary": ".factory/notes/1.md"
+   },
+   {
+    "n": 22,
+    "tool": "Bash",
+    "summary": "git status --short"
+   },
+   {
+    "n": 23,
+    "tool": "Bash",
+    "summary": "git add -A && git commit -q -F - <<'EOF' List upcoming confirmed bookings on the home page Add listUpcomingBo…"
+   },
+   {
+    "n": 24,
+    "tool": "Write",
+    "summary": "/tmp/pr-body-1.md"
+   },
+   {
+    "n": 25,
+    "tool": "Bash",
+    "summary": "gh pr create --base main --head factory/1 --title \"List upcoming bookings (#1)\" --body-file /tmp/pr-body-1.md"
+   },
+   {
+    "n": 26,
+    "tool": "StructuredOutput",
+    "summary": "returned its report"
+   }
+  ],
+  "finalText": "{\"outcome\":\"pr_opened\",\"pr_number\":2,\"summary\":\"Opened PR #2 (branch factory/1) for #1. I added `listUpcomingBookings(now)` to `lib/repo/bookings.ts`. It returns confirmed bookings that start strictly after `now`, soonest first. The home page now has an async `UpcomingBookings` server component inside `<Suspense>` that calls `await connection()` and then the repo function. It shows a table of guest, room, start and end (formatted in UTC), or \\\"No upcoming bookings\\\" when there are none. `GET /api/bookings` is unchanged. I added integration tests showing past and cancelled bookings are excluded, results are ordered by start time, and a booking starting exactly at `now` is left out. An e2e test checks the empty state on a fresh database. Typecheck, lint, unit/integration tests (6 passed) and e2e tests (3 passed, production build) all pass. Notes are in `.factory/notes/1.md`. They record the UTC display choice and the ignored Prisma upgrade notice under Open.\"}"
+ }
+}

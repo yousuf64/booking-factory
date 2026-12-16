@@ -41,6 +41,10 @@ The common thread: the factory currently **assumes** agents follow the rules ins
 | M7 | Branch code runs in a main-scoped job with cache write → npm/session cache poisoning | Don't save caches from jobs that ran branch code, or separate cache scopes. |
 | M8 | Re-runs: artifact names lack `run_attempt` (upload clash); watchdog sees attempt 1's record; stale payload replayed | Add attempt to artifact names; watchdog checks the latest attempt. |
 
+## Seen in the console
+
+- **Compound Bash commands are denied.** The coder's allow-list patterns (`Bash(npm:*)`, `Bash(git:*)`) don't match commands chained with `&&`, pipes or `for` loops, so those calls fail and waste turns (coder #5 round 2: 5 of 11 Bash calls denied). Either teach the role prompts to run one command per call, or allow the specific compound forms.
+
 ## Low
 
 Unused `id-token: write`; checkout persists `github.token` in `.git/config` during `npm ci`; pause skips with no record; Validate-payload failures reported as "setup"; reviewer prompt says "CI already passed" (false for `/review`); `/code*` matches `/codex`; reviewer `blocking` not cross-checked with review state; session caches silently expire after 7 days; newline in a filename could inject into `GITHUB_OUTPUT`; guard post-check can race CI.

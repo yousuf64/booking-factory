@@ -1,0 +1,134 @@
+{
+ "run": {
+  "runId": 49561985638,
+  "workflow": "Factory agent",
+  "title": "coder · #1 · r1",
+  "event": "repository_dispatch",
+  "actor": "github-actions[bot]",
+  "status": "completed",
+  "conclusion": "failure",
+  "createdAt": "2026-12-15T14:22:25Z",
+  "updatedAt": "2026-12-15T14:23:43Z",
+  "url": "https://github.com/yousuf64/booking-factory/actions/runs/49561985638",
+  "headBranch": "main",
+  "headSha": "423580eba799138efbe5e068515b4a5c9e2ee746",
+  "role": "coder",
+  "thread": 1,
+  "round": 1,
+  "ciFix": false,
+  "record": {
+   "v": 0,
+   "thread": 1,
+   "role": "coder",
+   "round": 1,
+   "run_id": "49561985638",
+   "trigger": "ready",
+   "session": "fresh",
+   "session_id": "",
+   "turns": 0,
+   "duration_s": 0,
+   "outcome": "failed",
+   "failure": "error",
+   "started_at": "2026-12-15T14:22:31Z",
+   "structured": {}
+  }
+ },
+ "steps": [
+  {
+   "name": "Validate payload",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Find branch and PR",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Run actions/checkout@v4",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 2
+  },
+  {
+   "name": "Run actions/setup-node@v4",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 3
+  },
+  {
+   "name": "Run npm ci",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 23
+  },
+  {
+   "name": "Playwright browser (coder only)",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 26
+  },
+  {
+   "name": "Stage label",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 2
+  },
+  {
+   "name": "Restore session",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Build prompt and arguments",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Run Claude",
+   "status": "completed",
+   "conclusion": "failure",
+   "seconds": 7
+  },
+  {
+   "name": "Keep session id",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Save session",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Run record",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Upload run record",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Upload trace",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Start next stage",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 2
+  }
+ ]
+}
