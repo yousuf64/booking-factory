@@ -2,7 +2,7 @@
 
 The state of the agentic software factory POC: what's built, what's decided, what's been proven, and what's next. **Update this file at the end of each piece of work.**
 
-_Last updated: 2026-12-16 (slice 2 live on brief #9: spec asked its questions; "your turn" shown everywhere)_
+_Last updated: 2026-12-16 (brief #9: spec written, design PR #10 waiting for your review)_
 
 ## In one paragraph
 
@@ -71,7 +71,7 @@ How it works: a person labels an issue `factory:brief` → **spec** asks questio
 | Guard allowlist per role, `..` paths blocked | ✅ Local | hook tests |
 | Designer app missing → stop recorded as `setup`, brief flagged | ✅ | #9 first run (app not yet installed) |
 | Brief → spec asks questions, `needs-answers`, console says "Answer" | ✅ | #9: 1 question round, 7 turns |
-| Answer → spec + design PR | ⬜ | #9 |
+| Answer → spec + design PR, `needs-approval`, console says "Review the spec" | ✅ | #9: "defaults are fine" → spec r2, resumed session, 5 turns, 76 s → PR #10 (12 requirements, 19 examples) |
 | Approval → architect → approval → planner | ⬜ | demo brief |
 | Early approval (stage hasn't pushed) → reply, nothing starts | ⬜ | |
 | Request changes on the design PR → same role revises | ⬜ | |
@@ -121,7 +121,7 @@ Demo brief: **"Let people book recurring meetings."**
 
 ## Next
 
-1. **Slice 2 live run:** answer the spec's questions on #9, then approve the spec, the architecture and the plan, and merge.
+1. **Slice 2 live run:** review the spec on PR #10, then the architecture and the plan, and merge.
 2. Hardening group 1 (tool narrowing, reviewer isolation, guard as a required CI job, `needs-human` as a real stop), plus merge/close handling (M6) and the "update open PRs when `main` moves" rule.
 3. Remaining slice-1 matrix: reviewer-bot changes (write a ticket with a deliberate gap), CI-fix (when it happens). Round limit stays covered by the stubbed router tests.
 
