@@ -2,10 +2,10 @@
 # Factory router: decides what a GitHub event means for the factory.
 #
 # Input (env): GITHUB_EVENT_NAME, GITHUB_EVENT_PATH, REPO, CODER_BOT, REVIEWER_BOT,
-#              MAX_ROUNDS, MAX_CI_FIXES, PAUSED
+#              DESIGNER_BOT, MAX_ROUNDS, MAX_CI_FIXES, MAX_QUESTIONS, PAUSED
 # Output: one JSON decision on stdout:
-#   { action: dispatch|label|skip, rule, reason, thread, role, round, trigger, sha, ci_run,
-#     note, add: [labels], remove: [labels], comment }
+#   { action: dispatch|label|reply|skip, rule, reason, thread, role, round, trigger, sha, ci_run,
+#     note, add: [labels], remove: [labels], comment, comment_on }
 # The workflow carries the decision out (dispatch, labels, comment) and records it.
 # Agents never move a ticket forward; only this table does (approach B, see contract).
 set -euo pipefail
@@ -14,6 +14,8 @@ E="$GITHUB_EVENT_PATH"
 ev() { jq -r "$1" "$E"; }
 MAX_ROUNDS="${MAX_ROUNDS:-3}"
 MAX_CI_FIXES="${MAX_CI_FIXES:-2}"
+MAX_QUESTIONS="${MAX_QUESTIONS:-2}"
+DESIGNER_BOT="${DESIGNER_BOT:-}"
 
 out() { # action rule reason [key=value ...]  (values are strings; add/remove are comma lists)
   local action=$1 rule=$2 reason=$3; shift 3
@@ -62,21 +64,47 @@ ci_fixes() { # coder CI-fix runs already made for this thread and round
 }
 thread_of_branch() { case "$1" in factory/*) t="${1#factory/}"; [[ "$t" =~ ^[0-9]+$ ]] && echo "$t" ;; esac; }
 
+# ── Briefs (slice 2): spec → architect → planner on one design PR, factory/brief-<n> ──
+design_thread_of_branch() { case "$1" in factory/brief-*) t="${1#factory/brief-}"; [[ "$t" =~ ^[0-9]+$ ]] && echo "$t" ;; esac; }
+has_label() { [[ ",$1," == *",$2,"* ]]; }
+design_stage() { # current design stage from the brief's labels
+  if has_label "$1" factory:stage/spec; then echo spec
+  elif has_label "$1" factory:stage/architect; then echo architect
+  elif has_label "$1" factory:stage/planner; then echo planner; fi
+}
+questions_asked() { # question rounds so far = the designer bot's comments on the brief
+  [ -n "$DESIGNER_BOT" ] || { echo 0; return; }
+  gh api "repos/$REPO/issues/$1/comments?per_page=100" --jq "[.[] | select(.user.login==\"$DESIGNER_BOT\")] | length"
+}
+stage_paths() { # where each stage's work lands; an approval needs new work there
+  case "$1" in spec) echo "docs/specs/" ;; architect) echo "docs/adr/ docs/specs/" ;; planner) echo "docs/plans/" ;; esac
+}
+next_stage() { case "$1" in spec) echo architect ;; architect) echo planner ;; esac; }
+
 THREAD=""
 case "$GITHUB_EVENT_NAME" in
 
   # ── A person marks a ticket ready ─────────────────────────────────────────
   issues)
     [ "$(ev .action)" = labeled ] || skip none "not a label event"
-    [ "$(ev .label.name)" = "factory:ready" ] || skip none "label is not factory:ready"
-    is_person "$(ev .sender.type)" || skip none "factory:ready added by a bot"
+    LABEL=$(ev .label.name)
+    case "$LABEL" in factory:ready|factory:brief) ;; *) skip none "label is not factory:ready or factory:brief" ;; esac
+    is_person "$(ev .sender.type)" || skip none "$LABEL added by a bot"
     can_write "$(ev .sender.login)" || skip no_permission "$(ev .sender.login) can't write to the repo"
-    [ -z "$(ev '.issue.pull_request // empty')" ] || skip none "factory:ready on a PR, not an issue"
+    [ -z "$(ev '.issue.pull_request // empty')" ] || skip none "$LABEL on a PR, not an issue"
     THREAD=$(ev .issue.number)
     [ "$PAUSED" = true ] && skip paused "factory is paused"
-    out dispatch ready_label "ready label added by a person" \
-      thread="$THREAD" role=coder round=1 trigger=ready \
-      add="factory:stage/building" remove="factory:ready,factory:needs-human,factory:approved"
+    if [ "$LABEL" = factory:brief ]; then
+      ev '[.issue.labels[].name] | any(. == "factory:ready")' | grep -q false || skip none "an issue can't be both a brief and a ready ticket"
+      out dispatch brief_label "brief label added by a person" \
+        thread="$THREAD" role=spec round=1 trigger=brief \
+        add="factory:stage/spec" remove="factory:needs-human,factory:needs-answers"
+    else
+      ev '[.issue.labels[].name] | any(. == "factory:brief")' | grep -q false || skip none "factory:ready on a brief; briefs become tickets through their design PR"
+      out dispatch ready_label "ready label added by a person" \
+        thread="$THREAD" role=coder round=1 trigger=ready \
+        add="factory:stage/building" remove="factory:ready,factory:planned,factory:needs-human,factory:approved"
+    fi
     ;;
 
   # ── CI finished on a factory branch ───────────────────────────────────────
@@ -121,7 +149,52 @@ case "$GITHUB_EVENT_NAME" in
 
   # ── A review was submitted ────────────────────────────────────────────────
   pull_request_review)
-    BR=$(ev .pull_request.head.ref); THREAD=$(thread_of_branch "$BR" || true)
+    BR=$(ev .pull_request.head.ref)
+    DT=$(design_thread_of_branch "$BR" || true)
+    if [ -n "$DT" ]; then
+      # A person's review on a design PR is the gate between design stages.
+      THREAD=$DT
+      [ "$(ev '.pull_request.head.repo.full_name // ""')" = "$REPO" ] || skip fork "review on a PR from another repository"
+      STATE=$(ev .review.state); SENDER=$(ev .sender.login); PR=$(ev .pull_request.number)
+      is_person "$(ev .sender.type)" || skip none "review by a bot on a design PR"
+      can_write "$SENDER" || skip no_permission "$SENDER can't write to the repo"
+      [ "$PAUSED" = true ] && skip paused "factory is paused"
+      STAGE=$(design_stage "$(labels_of "$THREAD")")
+      [ -n "$STAGE" ] || skip none "brief #$THREAD has no design stage label"
+      case "$STATE" in
+        approved)
+          HEAD=$(ev .pull_request.head.sha)
+          [ "$(ev .review.commit_id)" = "$HEAD" ] || skip stale "approval is not on the PR head"
+          if [ "$STAGE" = planner ]; then
+            skip plan_approved "plan approved; merging the design PR creates the tickets"
+          fi
+          # The stage's agent must have pushed its work since the person's previous approval
+          # (or since main, for the first one). Otherwise an early click would skip a stage.
+          # Earlier approvals show as DISMISSED once a push makes them stale (branch protection).
+          BASE=$(gh api "repos/$REPO/pulls/$PR/reviews?per_page=100" \
+            --jq "[.[] | select(.user.type==\"User\" and (.state==\"APPROVED\" or .state==\"DISMISSED\") and .id != $(ev .review.id))] | last | .commit_id // \"main\"")
+          CHANGED=$(gh api "repos/$REPO/compare/$BASE...$HEAD" --jq '[.files[].filename] | join(" ")')
+          FOUND=""
+          for f in $CHANGED; do for p in $(stage_paths "$STAGE"); do [[ "$f" == "$p"* ]] && FOUND=1; done; done
+          if [ -z "$FOUND" ]; then
+            out reply stage_not_pushed "approved, but the $STAGE hasn't pushed new work since the last approval" \
+              thread="$THREAD" comment_on="$PR" \
+              comment="**Factory** · nothing was started: the $STAGE hasn't pushed its work since your last approval. Approve again once it has."
+            exit 0
+          fi
+          NEXT=$(next_stage "$STAGE")
+          out dispatch design_approved "$STAGE approved by $SENDER" \
+            thread="$THREAD" role="$NEXT" round=1 trigger=approved \
+            add="factory:stage/$NEXT" remove="factory:stage/$STAGE,factory:needs-human" ;;
+        changes_requested)
+          out dispatch design_changes "changes to the $STAGE requested by $SENDER" \
+            thread="$THREAD" role="$STAGE" round="$(round_of "$PR")" trigger=human_review note="$(ev '.review.body // ""')" \
+            remove="factory:needs-human" ;;
+        *) skip none "review by $SENDER ($STATE) needs no agent" ;;
+      esac
+      exit 0
+    fi
+    THREAD=$(thread_of_branch "$BR" || true)
     [ -n "$THREAD" ] || skip none "review on a non-factory PR"
     [ "$(ev '.pull_request.head.repo.full_name // ""')" = "$REPO" ] || skip fork "review on a PR from another repository"
     STATE=$(ev .review.state); SENDER=$(ev .sender.login); PR=$(ev .pull_request.number)
@@ -165,6 +238,37 @@ case "$GITHUB_EVENT_NAME" in
     case "$(ev .comment.author_association)" in OWNER|MEMBER|COLLABORATOR) ;; *) skip none "not a collaborator" ;; esac
     can_write "$(ev .sender.login)" || skip no_permission "$(ev .sender.login) can't write to the repo"
     BODY=$(ev .comment.body)
+    N=$(ev .issue.number)
+    IS_PR=$(ev 'if .issue.pull_request then "yes" else "" end')
+    ISSUE_LABELS=$(ev '[.issue.labels[].name] | join(",")')
+    BRIEF=""
+    if [ -n "$IS_PR" ]; then
+      BRIEF=$(design_thread_of_branch "$(gh pr view "$N" --repo "$REPO" --json headRefName --jq .headRefName)" || true)
+    elif has_label "$ISSUE_LABELS" factory:brief; then
+      BRIEF=$N
+    fi
+    if [ -n "$BRIEF" ] && [[ "$BODY" != /* ]]; then
+      # A reply on a brief while the spec is being written answers the spec's questions.
+      [ -z "$IS_PR" ] || skip none "comment on a design PR (use a review to approve or request changes)"
+      THREAD=$BRIEF
+      has_label "$ISSUE_LABELS" factory:stage/spec || skip none "brief is past the spec stage"
+      [ "$PAUSED" = true ] && skip paused "factory is paused"
+      ASKED=$(questions_asked "$THREAD")
+      [ "$ASKED" -gt 0 ] || skip none "the spec hasn't asked anything yet"
+      out dispatch brief_answer "answer on brief by $(ev .sender.login)" \
+        thread="$THREAD" role=spec round="$(( ASKED + 1 ))" trigger=answer note="$BODY" \
+        remove="factory:needs-answers,factory:needs-human"
+      exit 0
+    fi
+    if [ -n "$BRIEF" ]; then
+      case "$BODY" in
+        /code*|/review*)
+          THREAD=$BRIEF
+          out reply brief_command "factory commands are for tickets, not briefs" thread="$THREAD" comment_on="$N" \
+            comment="\`/code\` and \`/review\` are for tickets. On a brief, reply on the brief to answer the spec's questions, or review the design PR (approve to move on, request changes to revise)."
+          exit 0 ;;
+      esac
+    fi
     case "$BODY" in
       "/code"|"/code "*|/code$'\n'*|/code$'\r'*) CMD=code ;;
       "/review"|"/review "*|/review$'\n'*|/review$'\r'*) CMD=review ;;
@@ -173,8 +277,9 @@ case "$GITHUB_EVENT_NAME" in
         # so a typo (e.g. /coder) doesn't fail silently.
         WORD=$(printf '%s' "$BODY" | head -n 1 | grep -oE '^/[A-Za-z][A-Za-z0-9_-]*' || true)
         [ -n "$WORD" ] || skip none "no factory command"
-        N=$(ev .issue.number)
-        if [ -n "$(ev '.issue.pull_request // empty')" ]; then
+        if [ -n "$BRIEF" ]; then
+          THREAD=$BRIEF
+        elif [ -n "$IS_PR" ]; then
           [ "$(gh pr view "$N" --repo "$REPO" --json isCrossRepository --jq .isCrossRepository)" = false ] || skip fork "command on a PR from another repository"
           THREAD=$(thread_of_branch "$(gh pr view "$N" --repo "$REPO" --json headRefName --jq .headRefName)" || true)
         elif ev '[.issue.labels[].name] | any(startswith("factory:"))' | grep -q true; then

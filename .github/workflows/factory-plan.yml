@@ -1,0 +1,50 @@
+# Creates the tickets of a plan once a person merged its design PR (slice 2).
+# Runs on the push to main, so the workflow and the plan both come from main. The tickets
+# are created exactly as the approved plan file says; no agent is involved.
+name: Factory plan
+run-name: "plan · create tickets"
+
+on:
+  push:
+    branches: [main]
+    paths: ["docs/plans/brief-*.md"]
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: factory-plan
+  cancel-in-progress: false
+
+jobs:
+  tickets:
+    if: vars.FACTORY_PAUSED != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      BEFORE: ${{ github.event.before }}
+      AFTER: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Create tickets
+        run: |
+          if [[ "$BEFORE" =~ ^0+$ ]]; then FILES=$(git show --name-only --format= "$AFTER")
+          else FILES=$(git diff --name-only "$BEFORE" "$AFTER"); fi
+          for f in $(grep -E '^docs/plans/brief-[0-9]+\.md$' <<<"$FILES" || true); do
+            [ -f "$f" ] || continue   # deleted in this push
+            echo "## $f" >> "$GITHUB_STEP_SUMMARY"
+            N=${f#docs/plans/brief-}; N=${N%.md}
+            if ! OUT=$(bash .factory/scripts/plan-tickets.sh create "$f" 2>&1); then
+              echo "$OUT" | tee -a "$GITHUB_STEP_SUMMARY"
+              gh issue comment "$N" --repo "$REPO" --body "**Factory** · the merged plan \`$f\` couldn't be turned into tickets. A person needs to fix the plan on \`main\`. Run: $GITHUB_SERVER_URL/$REPO/actions/runs/$GITHUB_RUN_ID"
+              gh issue edit "$N" --repo "$REPO" --add-label factory:needs-human
+              exit 1
+            fi
+            echo "$OUT" | tee -a "$GITHUB_STEP_SUMMARY"
+          done

@@ -31,6 +31,7 @@ jobs:
       REPO: ${{ github.repository }}
       CODER_BOT: ${{ vars.FACTORY_CODER_BOT }}
       REVIEWER_BOT: ${{ vars.FACTORY_REVIEWER_BOT }}
+      DESIGNER_BOT: ${{ vars.FACTORY_DESIGNER_BOT }}
       PAUSED: ${{ vars.FACTORY_PAUSED == 'true' }}
     steps:
       # The rules always come from main (the default checkout for these events).
@@ -44,6 +45,7 @@ jobs:
         run: |
           export MAX_ROUNDS=$(yq '.review.max_rounds' .factory/config.yml)
           export MAX_CI_FIXES=$(yq '.ci.max_fix_attempts // 2' .factory/config.yml)
+          export MAX_QUESTIONS=$(yq '.design.max_question_rounds // 2' .factory/config.yml)
           D=$(bash .factory/scripts/route.sh)
           echo "$D" | jq .
           mkdir -p out; echo "$D" | jq --arg run "$GITHUB_RUN_ID" --arg event "$GITHUB_EVENT_NAME" \

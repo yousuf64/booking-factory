@@ -4,3 +4,5 @@ review:
   max_rounds: 3          # changes requested this many times by the reviewer → factory:needs-human
 ci:
   max_fix_attempts: 2    # coder CI-fix runs per round before → factory:needs-human
+design:
+  max_question_rounds: 2 # spec question rounds on a brief; at the limit the spec writes down assumptions instead

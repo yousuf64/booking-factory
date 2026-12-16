@@ -1,4 +1,4 @@
-# Runs one factory role (coder or reviewer) once for one thread.
+# Runs one factory role (coder, reviewer, or a design role: spec, architect, planner) once for one thread.
 #
 # Approach B: this workflow never decides what happens next. The agent writes to GitHub
 # under its role's own bot identity (push, PR, review); the router reacts to those events.
@@ -44,8 +44,10 @@ jobs:
     steps:
       - name: Validate payload
         run: |
-          case "$ROLE" in coder|reviewer) ;; *) echo "::error::unknown role '$ROLE'"; exit 1 ;; esac
+          case "$ROLE" in coder|reviewer) BRANCH="factory/$THREAD" ;; spec|architect|planner) BRANCH="factory/brief-$THREAD" ;;
+            *) echo "::error::unknown role '$ROLE'"; exit 1 ;; esac
           [[ "$THREAD" =~ ^[0-9]+$ && "$ROUND" =~ ^[0-9]+$ ]] || { echo "::error::bad thread/round"; exit 1; }
+          echo "BRANCH=$BRANCH" >> "$GITHUB_ENV"
           echo "STARTED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
 
       # ── Identity ────────────────────────────────────────────────────────────
@@ -53,8 +55,9 @@ jobs:
         id: app
         uses: actions/create-github-app-token@v2
         with:
-          app-id: ${{ github.event.client_payload.role == 'coder' && vars.FACTORY_CODER_APP_ID || vars.FACTORY_REVIEWER_APP_ID }}
-          private-key: ${{ github.event.client_payload.role == 'coder' && secrets.FACTORY_CODER_PRIVATE_KEY || secrets.FACTORY_REVIEWER_PRIVATE_KEY }}
+          # coder and reviewer have their own apps; the three design roles share the designer app.
+          app-id: ${{ github.event.client_payload.role == 'coder' && vars.FACTORY_CODER_APP_ID || github.event.client_payload.role == 'reviewer' && vars.FACTORY_REVIEWER_APP_ID || vars.FACTORY_DESIGNER_APP_ID }}
+          private-key: ${{ github.event.client_payload.role == 'coder' && secrets.FACTORY_CODER_PRIVATE_KEY || github.event.client_payload.role == 'reviewer' && secrets.FACTORY_REVIEWER_PRIVATE_KEY || secrets.FACTORY_DESIGNER_PRIVATE_KEY }}
 
       - name: Bot identity
         id: bot
@@ -75,7 +78,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BOT: ${{ steps.bot.outputs.login }}
         run: |
-          BR="factory/$THREAD"
+          BR="$BRANCH"
           PR=$(gh pr list --repo "$REPO" --head "$BR" --state open --json number,isCrossRepository --jq '[.[] | select(.isCrossRepository | not)][0].number // empty')
           HEAD=$(gh api "repos/$REPO/branches/$BR" --jq .commit.sha 2>/dev/null || true)
           [[ "$HEAD" =~ ^[0-9a-f]{40}$ ]] || HEAD=""   # gh prints the error body on 404
@@ -115,9 +118,14 @@ jobs:
 
           MAXT=$(yq '.maxTurns' "$D/fm.yml")
           PW=$(yq '.factory.playwright // false' "$D/fm.yml")
+          NODE=$(yq '.factory.node // true' "$D/fm.yml")
           ALLOW=$(yq '.factory.allow | join(",")' "$D/fm.yml")
           SCHEMA=$(yq -o=json -I=0 '.factory.output_schema' "$D/fm.yml")
-          MAXR=$(yq '.review.max_rounds' "$D/config.yml")
+          if [ "$ROLE" = spec ]; then MAXR=$(yq '.design.max_question_rounds // 2' "$D/config.yml")
+          else MAXR=$(yq '.review.max_rounds' "$D/config.yml"); fi
+          # Write allowlist (design roles): the guard hook reads it next to itself, and the
+          # guard check below applies it to the final diff.
+          yq '.factory.write_paths // [] | .[]' "$D/fm.yml" > "$D/hooks/write_paths"
 
           # Agent definition for --agents: native fields, guard hook pointed at main's copy.
           yq -o=json '{"description": .description, "model": .model, "tools": (.tools | split(", ")), "hooks": .hooks}' "$D/fm.yml" \
@@ -130,18 +138,18 @@ jobs:
           done
           jq -e --arg r "$ROLE" '.[$r].tools | index("StructuredOutput")' "$D/agents.json" >/dev/null \
             || { echo "::error::$ROLE tools must include StructuredOutput"; exit 1; }
-          { echo "dir=$D"; echo "max_turns=$MAXT"; echo "playwright=$PW"; echo "allow=$ALLOW"; echo "schema=$SCHEMA"; echo "max_rounds=$MAXR"; } >> "$GITHUB_OUTPUT"
-          echo "role $ROLE · max turns $MAXT · playwright $PW · max rounds $MAXR"
+          { echo "dir=$D"; echo "max_turns=$MAXT"; echo "playwright=$PW"; echo "node=$NODE"; echo "allow=$ALLOW"; echo "schema=$SCHEMA"; echo "max_rounds=$MAXR"; } >> "$GITHUB_OUTPUT"
+          echo "role $ROLE · max turns $MAXT · playwright $PW · node $NODE · max rounds $MAXR · write paths: $(paste -sd ' ' "$D/hooks/write_paths")"
           jq -c --arg r "$ROLE" '.[$r] | {model, tools, hooks: (.hooks | keys)}' "$D/agents.json"
 
       - uses: actions/setup-node@v4
-        if: steps.before.outputs.skip != 'true'
+        if: steps.before.outputs.skip != 'true' && steps.role.outputs.node != 'false'
         with:
           node-version: 24
           cache: npm
 
       - run: npm ci
-        if: steps.before.outputs.skip != 'true'
+        if: steps.before.outputs.skip != 'true' && steps.role.outputs.node != 'false'
 
       - name: Playwright browser
         if: steps.before.outputs.skip != 'true' && steps.role.outputs.playwright == 'true'
@@ -186,6 +194,7 @@ jobs:
             echo "## Context"
             echo "- repository: $REPO"
             echo "- thread (issue): #$THREAD"
+            echo "- branch: $BRANCH"
             echo "- PR: $PR_NUMBER (0 = none yet)"
             echo "- commit: ${WANT_SHA:-$HEAD}"
             echo "- round: $ROUND of max $MAXR"
@@ -241,7 +250,7 @@ jobs:
           HEAD_BEFORE: ${{ steps.before.outputs.head }}
           LAST_REVIEW: ${{ steps.before.outputs.last_review }}
         run: |
-          BR="factory/$THREAD"
+          BR="$BRANCH"
           PR=$(gh pr list --repo "$REPO" --head "$BR" --state open --json number,isCrossRepository --jq '[.[] | select(.isCrossRepository | not)][0].number // empty')
           HEAD=$(gh api "repos/$REPO/branches/$BR" --jq .commit.sha 2>/dev/null || true)
           [[ "$HEAD" =~ ^[0-9a-f]{40}$ ]] || HEAD=""   # gh prints the error body on 404
@@ -272,14 +281,23 @@ jobs:
         if: always()
         env:
           FILES: ${{ steps.facts.outputs.files }}
+          ALLOW_FILE: ${{ steps.role.outputs.dir }}/hooks/write_paths
         run: |
           BAD=""
-          for f in $FILES; do
-            case "$f" in
-              .factory/notes/*) ;;
-              .github/*|.claude/*|.factory/*|package.json|package-lock.json) BAD="$BAD $f" ;;
-            esac
-          done
+          if [ -s "$ALLOW_FILE" ]; then
+            # Role with a write allowlist: every changed file must be under one of its paths.
+            for f in $FILES; do
+              ok=""; while IFS= read -r p; do [ -n "$p" ] && [[ "$f" == "$p"* ]] && ok=1; done < "$ALLOW_FILE"
+              [ -n "$ok" ] || BAD="$BAD $f"
+            done
+          else
+            for f in $FILES; do
+              case "$f" in
+                .factory/notes/*) ;;
+                .github/*|.claude/*|.factory/*|package.json|package-lock.json) BAD="$BAD $f" ;;
+              esac
+            done
+          fi
           if [ -f "$RUNNER_TEMP/patch.txt" ] && grep -E -q '^\+.*(ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-ant-[A-Za-z0-9_-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)' "$RUNNER_TEMP/patch.txt"; then
             BAD="$BAD (possible secret in the diff)"
           fi
@@ -300,6 +318,7 @@ jobs:
           PR_AFTER: ${{ steps.facts.outputs.pr }}
           REVIEW: ${{ steps.facts.outputs.review }}
           VIOLATIONS: ${{ steps.guard.outputs.violations }}
+          COMMENTED: ${{ steps.facts.outputs.commented }}
         run: |
           RES='{}'
           if [ -n "$EXEC_FILE" ] && [ -f "$EXEC_FILE" ]; then
@@ -319,8 +338,11 @@ jobs:
           elif [ -n "$VIOLATIONS" ]; then OUTCOME=stopped; FAILURE=guard_violation; REASON="changed protected files: $VIOLATIONS"
           elif [ "$SUB" = error_max_turns ]; then OUTCOME=stopped; FAILURE=max_turns; REASON="ran out of turns"
           elif [ "$CLAUDE_OUTCOME" != success ] || [ "$S" = '{}' ]; then OUTCOME=stopped; FAILURE=error; REASON="the agent run failed or returned no report"
-          elif [ "$ROLE" = coder ]; then
+          elif [ "$ROLE" != reviewer ]; then
             case "$CLAIM" in
+              questions)
+                if [ "$ROLE" != spec ]; then OUTCOME=stopped; FAILURE=error; REASON="only the spec role asks questions"
+                elif [ "$COMMENTED" != true ]; then OUTCOME=stopped; FAILURE=no_questions; REASON="reported questions, but posted no comment"; fi ;;
               blocked) OUTCOME=stopped; FAILURE=blocked; REASON=$(jq -r '.blocked_reason // "no reason given"' <<<"$S") ;;
               pushed)
                 if [ "$CHANGED" != true ]; then OUTCOME=stopped; FAILURE=no_push; REASON="reported a push, but the branch head did not change"
@@ -352,6 +374,14 @@ jobs:
           else
             gh issue comment "$THREAD" --repo "$REPO" --body "**Factory** · $ROLE round $ROUND stopped (\`$FAILURE\`): $REASON. A person needs to decide. Run: $RUN_URL"
           fi
+
+      # Not a stop: the spec asked the person questions on the brief. The label shows who
+      # the brief is waiting for; the router removes it when the person replies.
+      - name: Waiting for answers
+        if: always() && steps.outcome.outputs.outcome == 'ok' && steps.outcome.outputs.claim == 'questions'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh issue edit "$THREAD" --repo "$REPO" --add-label factory:needs-answers
 
       - name: Run record
         if: always()
