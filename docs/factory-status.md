@@ -2,7 +2,7 @@
 
 The state of the agentic software factory POC: what's built, what's decided, what's been proven, and what's next. **Update this file at the end of each piece of work.**
 
-_Last updated: 2026-12-16 (repo public, `main` protected)_
+_Last updated: 2026-12-16 (tickets #3, #5, #7 merged; merge-conflict round done)_
 
 ## In one paragraph
 
@@ -31,10 +31,11 @@ A ticket labeled `factory:ready` is implemented by a **coder** agent, checked by
 | 1b | Orchestrated loop v0 (coder → reviewer chained by the runner) | ✅ Done, then replaced by 1d |
 | 1c | Role config in agent frontmatter, read from `main` only | ✅ Done |
 | 1d | **Approach B:** per-role bot identities, event-driven router, fact check, guard, watchdog, contract v1 | ✅ Live on `main` |
-| 1e | Slice-1 test matrix | 🟡 Partly done (see below) |
+| 1e | Slice-1 test matrix | 🟡 11 of 16 behaviours proven (see below) |
 | 1f | Console: Overview, Board, Runs, run detail, ticket timeline; live and demo modes | ✅ Done |
 | H | Hardening groups 1–3 | ⏸ Parked; **group 1 is required before running more tickets**. M1 + H4 done early (needed for a public repo) |
 | P | Make the repo public → free branch protection | ✅ Public; fork PR workflows need approval; `main` protected |
+| 3 | First three tickets shipped: #3 cancel (PR #4), #5 create (PR #6), #7 count per room (PR #8) | ✅ Merged into `main` |
 | 2 | Slice 2: brief → spec agent (questions to a person) → architect (ADRs, human gate) → planner (tickets) | ⬜ Not started |
 
 ## Test matrix (slice 1, on real tickets)
@@ -54,7 +55,9 @@ A ticket labeled `factory:ready` is implemented by a **coder** agent, checked by
 | **CI red on a coder commit → CI-fix run (max 2)** | ⬜ | |
 | **Round-3 limit → `needs-human`** | ⬜ | |
 | **Watchdog flags a run that died early** | ⬜ | |
-| **Merge conflict between factory PRs** | 🔴 Found a gap | After #4 merged: #6 merges *cleanly* but breaks `main` (typecheck + 3 tests: #4's tests use `createBooking`'s old return shape). #8 has a git conflict. PR CI and approvals go stale when `main` moves. |
+| Merge conflicts between factory PRs, fixed by the coder | ✅ | **Semantic** conflict: after #4 merged, #6 merged *cleanly* but broke `main` (found locally; now blocked by "require up to date"); `/code merge main…` → coder fixed `cancel-booking.test.ts`. **Git** conflict: #8 after #6 merged; `/code` → coder resolved it (`67bfd83`). Both re-reviewed on up-to-date code, then merged by a person. |
+| Permission check (M1) on real runs | ✅ | `/code` on PRs #6 and #8 passed the write-permission lookup with the workflow token |
+| Unknown slash command gets a reply | 🟡 Built, tested locally | `/coder` was silently skipped on #8 → router now replies on factory tickets (`0b4a132`); not yet seen on a real comment |
 
 ## Decisions log
 
@@ -73,21 +76,21 @@ A ticket labeled `factory:ready` is implemented by a **coder** agent, checked by
 | 2026-12-16 | Hardening findings parked; work on the console | User's call; group 1 still gates more agent tickets |
 | 2026-12-16 | Track factory status in this file only (no GitHub issues for factory work) | User's call |
 | 2026-12-16 | **Branch protection on `main`**: PR required, 1 approval from someone with write access (bots' approvals don't count), stale approvals dismissed, last-push approval, CI `checks` + `e2e` required and branch up to date, no force push/deletion; **not enforced for admins** | Bots can't push to or merge into `main`; closes the stale-CI gap; admin (the user) keeps an emergency path |
+| 2026-12-16 | Guard check compares the branch's **diff against `main`**, not before/after the run | Merging `main` into a branch brought in `main`'s own workflow changes and falsely flagged two coder runs (#5 r2, #7 r1) |
+| 2026-12-16 | Router **replies** when a slash command on a factory ticket isn't one (`/coder` → "isn't a factory command"); no suggestions | A typo shouldn't fail silently; kept simple on purpose |
 | 2026-12-16 | **Make the repo public** to get branch protection without GitHub Pro; first fix M1 (write permission for person-driven actions) and H4 (ignore fork PRs), and scan for secrets | Public exposes reviews/forks to anyone; secrets scan of git history, 41 artifacts, 68 run logs: clean |
 
 ## Open items
 
-- **Unverified on a real run:** the router's new write-permission lookup with the workflow token (fails closed: skips if the lookup fails).
-- **PR #4 merged.** **Don't merge #6 as is:** combined with `main` it fails typecheck and 3 tests (semantic conflict). **#8** has a git conflict. Both need `main` merged in and fixed.
-- **Stale CI/approvals when `main` moves:** now *blocked* by branch protection (PR must be up to date). Bringing a PR up to date is still manual: `/code merge main…` or GitHub's *Update branch*. A router rule could do it automatically.
-- **Merging now needs a person's approval** on top of the reviewer bot's: `factory:approved` = reviewer bot approved, your turn to approve and merge.
-- **Merged tickets keep their labels** (#3 closed but still `factory:approved`): no merge/close handling yet (hardening M6).
+- **Merged tickets keep their factory labels** (#3, #5, #7 closed but still `factory:approved`): no merge/close handling yet (hardening M6). Set `factory:done` and clear stage labels on merge.
+- **Every push to `main` makes open factory PRs out of date** (required by branch protection, which is right). Bringing them up to date is manual (*Update branch* or `/code merge main…`); a router rule that updates open factory PRs when `main` moves would remove this churn.
+- **Merging needs a person's approval** on top of the reviewer bot's: `factory:approved` = reviewer bot approved, your turn to review, approve and merge.
+- **PR #2** (ticket #1, from the old orchestrated model) is still open: merge or close it.
 - **Compound Bash commands** are denied by the coder's allow list and waste turns (seen in the console).
 - Console: `npm run dev` hasn't been tried outside the preview sandbox; first live load of a ticket timeline takes ~10–15 s.
 
 ## Next
 
-1. Bring #6 and #8 up to date with `main` and fix them (e.g. `/code merge main into this branch and fix what breaks`), then merge.
-2. Decide on branch protection; then hardening group 1.
-3. Finish the slice-1 test matrix on the hardened factory.
-4. Slice 2: spec → architect → planner.
+1. Hardening group 1 (tool narrowing, reviewer isolation, guard as a required CI job, `needs-human` as a real stop), plus merge/close handling (M6) and the "update open PRs when `main` moves" rule.
+2. Finish the slice-1 test matrix on the hardened factory: reviewer-bot changes, CI-fix, round limit, watchdog.
+3. Slice 2: spec → architect → planner.
