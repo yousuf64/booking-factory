@@ -44,6 +44,13 @@ export async function createBooking(input: BookingInput): Promise<CreateBookingR
   });
 }
 
+// Confirmed bookings in `room` that start after `now`. Unknown rooms count 0.
+export async function countUpcomingBookings(room: string, now: Date = new Date()) {
+  return db.booking.count({
+    where: { room, status: "confirmed", startsAt: { gt: now } },
+  });
+}
+
 // Cancel a booking. The status check and the write are one conditional update,
 // so two concurrent cancels can't both succeed.
 export async function cancelBooking(id: number) {
