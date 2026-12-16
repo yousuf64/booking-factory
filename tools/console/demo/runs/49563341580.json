@@ -1,0 +1,173 @@
+{
+ "run": {
+  "runId": 49563341580,
+  "workflow": "Factory agent",
+  "title": "reviewer · #1 · r1",
+  "event": "repository_dispatch",
+  "actor": "github-actions[bot]",
+  "status": "completed",
+  "conclusion": "success",
+  "createdAt": "2026-12-15T14:28:55Z",
+  "updatedAt": "2026-12-15T14:30:35Z",
+  "url": "https://github.com/yousuf64/booking-factory/actions/runs/49563341580",
+  "headBranch": "main",
+  "headSha": "bd00e7ac32b6315b3f39d2ac0d515e4bea8b0ad2",
+  "role": "reviewer",
+  "thread": 1,
+  "round": 1,
+  "ciFix": false,
+  "record": {
+   "v": 0,
+   "thread": 1,
+   "role": "reviewer",
+   "round": 1,
+   "run_id": "49563341580",
+   "trigger": "coder_pushed",
+   "session": "fresh",
+   "session_id": "839a9160-9c6e-47fe-bd40-5473fca7c75a",
+   "turns": 6,
+   "duration_s": 33,
+   "outcome": "approved",
+   "failure": null,
+   "started_at": "2026-12-15T14:29:00Z",
+   "structured": {
+    "decision": "approve",
+    "blocking": 0,
+    "summary": "PR #2 meets every acceptance criterion in ticket #1, and typecheck, lint and unit/integration tests (6 passed) all pass; I did not run the e2e suite. `listUpcomingBookings(now)` in `lib/repo/bookings.ts` returns confirmed bookings that start after `now`, soonest first. The home page uses it through `lib/repo/` (ADR-002), calls `await connection()` inside a Suspense boundary before reading, and shows guest, room and start/end times, or \"No upcoming bookings\" when there are none. `GET /api/bookings` is unchanged. The integration test covers the past, cancelled, ordering and starts-exactly-now cases, and the e2e test covers the empty state. There are no new dependencies and no changes to protected paths. The PR's assumptions are reasonable: upcoming means strictly after now, there is no limit, and times are shown in UTC. Two non-blocking notes: the test sets up the cancelled booking with a direct `db` update (allowed in tests), and a venue time zone could be a follow-up ticket."
+   }
+  }
+ },
+ "steps": [
+  {
+   "name": "Validate payload",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Find branch and PR",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Run actions/checkout@v4",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Run actions/setup-node@v4",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 7
+  },
+  {
+   "name": "Run npm ci",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 26
+  },
+  {
+   "name": "Playwright browser (coder only)",
+   "status": "completed",
+   "conclusion": "skipped",
+   "seconds": 0
+  },
+  {
+   "name": "Stage label",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 2
+  },
+  {
+   "name": "Restore session",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Build prompt and arguments",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Run Claude",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 49
+  },
+  {
+   "name": "Keep session id",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Save session",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Run record",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Upload run record",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Upload trace",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Start next stage",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  }
+ ],
+ "trace": {
+  "toolCounts": {
+   "Bash": 4,
+   "StructuredOutput": 1
+  },
+  "steps": [
+   {
+    "n": 1,
+    "tool": "Bash",
+    "summary": "cd /home/runner/work/booking-factory/booking-factory; ls docs/adr; cat docs/adr/*; gh issue view 1; cat .fact…"
+   },
+   {
+    "n": 2,
+    "tool": "Bash",
+    "summary": "cd /home/runner/work/booking-factory/booking-factory; gh pr view 2 --json title,body,headRefName,files; git l…"
+   },
+   {
+    "n": 3,
+    "tool": "Bash",
+    "summary": "cd /home/runner/work/booking-factory/booking-factory; cat > /tmp/review.md <<'EOF' **Reviewer · round 1 · ✅ A…",
+    "isError": true
+   },
+   {
+    "n": 4,
+    "tool": "Bash",
+    "summary": "cd /home/runner/work/booking-factory/booking-factory; gh pr review 2 --comment --body \"$(cat <<'EOF' **Review…"
+   },
+   {
+    "n": 5,
+    "tool": "StructuredOutput",
+    "summary": "returned its report"
+   }
+  ],
+  "finalText": "{\"decision\":\"approve\",\"blocking\":0,\"summary\":\"PR #2 meets every acceptance criterion in ticket #1, and typecheck, lint and unit/integration tests (6 passed) all pass; I did not run the e2e suite. `listUpcomingBookings(now)` in `lib/repo/bookings.ts` returns confirmed bookings that start after `now`, soonest first. The home page uses it through `lib/repo/` (ADR-002), calls `await connection()` inside a Suspense boundary before reading, and shows guest, room and start/end times, or \\\"No upcoming bookings\\\" when there are none. `GET /api/bookings` is unchanged. The integration test covers the past, cancelled, ordering and starts-exactly-now cases, and the e2e test covers the empty state. There are no new dependencies and no changes to protected paths. The PR's assumptions are reasonable: upcoming means strictly after now, there is no limit, and times are shown in UTC. Two non-blocking notes: the test sets up the cancelled booking with a direct `db` update (allowed in tests), and a venue time zone could be a follow-up ticket.\"}"
+ }
+}

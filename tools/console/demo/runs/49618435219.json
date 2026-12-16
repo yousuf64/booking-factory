@@ -1,0 +1,360 @@
+{
+ "run": {
+  "runId": 49618435219,
+  "workflow": "Factory agent",
+  "title": "coder · #7 · r1",
+  "event": "repository_dispatch",
+  "actor": "github-actions[bot]",
+  "status": "completed",
+  "conclusion": "success",
+  "createdAt": "2026-12-15T18:43:45Z",
+  "updatedAt": "2026-12-15T18:47:53Z",
+  "url": "https://github.com/yousuf64/booking-factory/actions/runs/49618435219",
+  "headBranch": "main",
+  "headSha": "f59cf466e032c59537e0187b371844ac544e8e1f",
+  "role": "coder",
+  "thread": 7,
+  "round": 1,
+  "ciFix": false,
+  "record": {
+   "v": 1,
+   "thread": 7,
+   "role": "coder",
+   "round": 1,
+   "run_id": "49618435219",
+   "trigger": "ready",
+   "route_run": "49618383942",
+   "bot": "booking-factory-coder[bot]",
+   "session": "fresh",
+   "session_id": "e516e8f6-63bf-437e-b2aa-ada2b5183349",
+   "turns": 30,
+   "duration_s": 142,
+   "outcome": "ok",
+   "failure": null,
+   "reason": "",
+   "facts": {
+    "head_before": "",
+    "head_after": "5d378dd2b06af5dd6f8e11dc40e67710b6e363b6",
+    "review": {
+     "commit_id": null,
+     "id": null,
+     "state": null
+    }
+   },
+   "started_at": "2026-12-15T18:43:50Z",
+   "report": {
+    "outcome": "pushed",
+    "summary": "Added GET /api/rooms/{room}/bookings/count and opened PR #8; typecheck, lint, unit/integration and e2e tests all pass locally. The endpoint returns { room, upcoming }, counting confirmed bookings in the room that start strictly after now; unknown rooms return 0. The room name is checked with a new zod schema in lib/validation/room.ts (trimmed, 1-50 characters) and bad input gets a 400 { error: \"invalid_input\", issues }. One deviation needs a person's decision: the ticket asked to call db.booking.count directly in the route, but that contradicts ADR-002, so the count is in lib/repo/bookings.ts as countUpcomingBookings. This is flagged in the PR and notes. The e2e test inserts rows into e2e.db with better-sqlite3 because the Prisma client can't load in Playwright's runner and there is no create endpoint; a create endpoint or shared seeding helper would remove that (listed under Open). Tests added: unit (room schema), integration (count excludes past, cancelled and other-room bookings; unknown room gives 0), e2e API (room with bookings, room with none, 400 for a 51-character name and for a blank name). Notes are in .factory/notes/7.md."
+   }
+  }
+ },
+ "decision": {
+  "action": "dispatch",
+  "rule": "ready_label",
+  "reason": "ready label added by a person",
+  "thread": "7",
+  "role": "coder",
+  "round": "1",
+  "trigger": "ready",
+  "add": [
+   "factory:stage/building"
+  ],
+  "remove": [
+   "factory:ready",
+   "factory:needs-human",
+   "factory:approved"
+  ],
+  "route_run": "49618383942",
+  "event": "issues",
+  "sender": "yousuf64"
+ },
+ "steps": [
+  {
+   "name": "Validate payload",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Create role token",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Bot identity",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Snapshot before",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Run actions/checkout@v4",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Read role from main",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Run actions/setup-node@v4",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 4
+  },
+  {
+   "name": "Run npm ci",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 25
+  },
+  {
+   "name": "Playwright browser",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 46
+  },
+  {
+   "name": "Restore session",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Build context and arguments",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Run Claude",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 156
+  },
+  {
+   "name": "Save session id",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Save session",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Collect facts",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 3
+  },
+  {
+   "name": "Guard check",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Classify outcome",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Flag for a person",
+   "status": "completed",
+   "conclusion": "skipped",
+   "seconds": 0
+  },
+  {
+   "name": "Run record",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Upload run record",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Upload trace",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  }
+ ],
+ "trace": {
+  "toolCounts": {
+   "Bash": 17,
+   "Write": 6,
+   "Edit": 4,
+   "Read": 1,
+   "StructuredOutput": 1
+  },
+  "steps": [
+   {
+    "n": 1,
+    "tool": "Bash",
+    "summary": "cd /home/runner/work/booking-factory/booking-factory; gh issue view 7; ls docs/adr; cat docs/adr/*.md .factor…"
+   },
+   {
+    "n": 2,
+    "tool": "Bash",
+    "summary": "cd /home/runner/work/booking-factory/booking-factory; find app lib tests prisma -type f -not -path '*/generat…"
+   },
+   {
+    "n": 3,
+    "tool": "Bash",
+    "summary": "cd /home/runner/work/booking-factory/booking-factory; cat tests/e2e/*.ts playwright.config.* tests/integratio…"
+   },
+   {
+    "n": 4,
+    "tool": "Bash",
+    "summary": "cd /home/runner/work/booking-factory/booking-factory; cat lib/db.ts tests/setup/test-db.ts vitest.config.* .e…"
+   },
+   {
+    "n": 5,
+    "tool": "Bash",
+    "summary": "cd /home/runner/work/booking-factory/booking-factory; grep -n -B3 -A15 \"RouteContext\" node_modules/next/dist/…"
+   },
+   {
+    "n": 6,
+    "tool": "Bash",
+    "summary": "cd /home/runner/work/booking-factory/booking-factory; git checkout -b factory/7; mkdir -p \"app/api/rooms/[roo…",
+    "isError": true
+   },
+   {
+    "n": 7,
+    "tool": "Bash",
+    "summary": "cd /home/runner/work/booking-factory/booking-factory; git checkout -b factory/7; mkdir -p \"app/api/rooms/[roo…",
+    "isError": true
+   },
+   {
+    "n": 8,
+    "tool": "Write",
+    "summary": "lib/validation/room.ts"
+   },
+   {
+    "n": 9,
+    "tool": "Edit",
+    "summary": "lib/repo/bookings.ts"
+   },
+   {
+    "n": 10,
+    "tool": "Write",
+    "summary": "app/api/rooms/[room]/bookings/count/route.ts"
+   },
+   {
+    "n": 11,
+    "tool": "Bash",
+    "summary": "cd /home/runner/work/booking-factory/booking-factory; git checkout -b factory/7; git status --short"
+   },
+   {
+    "n": 12,
+    "tool": "Write",
+    "summary": "tests/unit/room-validation.test.ts"
+   },
+   {
+    "n": 13,
+    "tool": "Edit",
+    "summary": "tests/integration/bookings-repo.test.ts"
+   },
+   {
+    "n": 14,
+    "tool": "Edit",
+    "summary": "tests/integration/bookings-repo.test.ts"
+   },
+   {
+    "n": 15,
+    "tool": "Write",
+    "summary": "tests/e2e/room-booking-count.spec.ts"
+   },
+   {
+    "n": 16,
+    "tool": "Bash",
+    "summary": "cd /home/runner/work/booking-factory/booking-factory; npm run typecheck 2>&1 | tail -15 && npm run lint 2>&1 …"
+   },
+   {
+    "n": 17,
+    "tool": "Bash",
+    "summary": "cd /home/runner/work/booking-factory/booking-factory; CI=1 npm run test:e2e 2>&1 | tail -30"
+   },
+   {
+    "n": 18,
+    "tool": "Bash",
+    "summary": "cd /home/runner/work/booking-factory/booking-factory; node -e 'const D=require(\"better-sqlite3\");const d=new …",
+    "isError": true
+   },
+   {
+    "n": 19,
+    "tool": "Bash",
+    "summary": "cd /home/runner/work/booking-factory/booking-factory; sqlite3 test.db \"select * from Booking limit 2; select …",
+    "isError": true
+   },
+   {
+    "n": 20,
+    "tool": "Bash",
+    "summary": "cd /home/runner/work/booking-factory/booking-factory; grep -n \"timestampFormat\\|iso8601\\|unixepoch\" node_modu…"
+   },
+   {
+    "n": 21,
+    "tool": "Read",
+    "summary": "node_modules/@prisma/adapter-better-sqlite3/dist/index.js"
+   },
+   {
+    "n": 22,
+    "tool": "Edit",
+    "summary": "tests/e2e/room-booking-count.spec.ts"
+   },
+   {
+    "n": 23,
+    "tool": "Bash",
+    "summary": "cd /home/runner/work/booking-factory/booking-factory; CI=1 npm run test:e2e 2>&1 | tail -30"
+   },
+   {
+    "n": 24,
+    "tool": "Bash",
+    "summary": "cd /home/runner/work/booking-factory/booking-factory; npm run typecheck 2>&1 | tail -3 && npm run lint 2>&1 |…"
+   },
+   {
+    "n": 25,
+    "tool": "Write",
+    "summary": ".factory/notes/7.md"
+   },
+   {
+    "n": 26,
+    "tool": "Bash",
+    "summary": "cd /home/runner/work/booking-factory/booking-factory; git add -A && git status --short && git commit -q -F - …"
+   },
+   {
+    "n": 27,
+    "tool": "Write",
+    "summary": "/tmp/pr7-body.md"
+   },
+   {
+    "n": 28,
+    "tool": "Bash",
+    "summary": "cd /home/runner/work/booking-factory/booking-factory; gh pr create --base main --head factory/7 --title \"Upco…"
+   },
+   {
+    "n": 29,
+    "tool": "StructuredOutput",
+    "summary": "returned its report"
+   }
+  ],
+  "finalText": "{\"outcome\":\"pushed\",\"summary\":\"Added GET /api/rooms/{room}/bookings/count and opened PR #8; typecheck, lint, unit/integration and e2e tests all pass locally. The endpoint returns { room, upcoming }, counting confirmed bookings in the room that start strictly after now; unknown rooms return 0. The room name is checked with a new zod schema in lib/validation/room.ts (trimmed, 1-50 characters) and bad input gets a 400 { error: \\\"invalid_input\\\", issues }. One deviation needs a person's decision: the ticket asked to call db.booking.count directly in the route, but that contradicts ADR-002, so the count is in lib/repo/bookings.ts as countUpcomingBookings. This is flagged in the PR and notes. The e2e test inserts rows into e2e.db with better-sqlite3 because the Prisma client can't load in Playwright's runner and there is no create endpoint; a create endpoint or shared seeding helper would remove that (listed under Open). Tests added: unit (room schema), integration (count excludes past, cancelled and other-room bookings; unknown room gives 0), e2e API (room with bookings, room with none, 400 for a 51-character name and for a blank name). Notes are in .factory/notes/7.md.\"}"
+ }
+}

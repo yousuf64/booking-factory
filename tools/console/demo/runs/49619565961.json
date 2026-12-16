@@ -1,0 +1,251 @@
+{
+ "run": {
+  "runId": 49619565961,
+  "workflow": "Factory agent",
+  "title": "reviewer · #7 · r1",
+  "event": "repository_dispatch",
+  "actor": "github-actions[bot]",
+  "status": "completed",
+  "conclusion": "success",
+  "createdAt": "2026-12-15T18:49:20Z",
+  "updatedAt": "2026-12-15T18:50:59Z",
+  "url": "https://github.com/yousuf64/booking-factory/actions/runs/49619565961",
+  "headBranch": "main",
+  "headSha": "f59cf466e032c59537e0187b371844ac544e8e1f",
+  "role": "reviewer",
+  "thread": 7,
+  "round": 1,
+  "ciFix": false,
+  "record": {
+   "v": 1,
+   "thread": 7,
+   "role": "reviewer",
+   "round": 1,
+   "run_id": "49619565961",
+   "trigger": "ci_green",
+   "route_run": "49619503974",
+   "bot": "booking-factory-reviewer[bot]",
+   "session": "fresh",
+   "session_id": "baccbbb6-dc4c-4377-a85c-58638d0ca177",
+   "turns": 9,
+   "duration_s": 34,
+   "outcome": "ok",
+   "failure": null,
+   "reason": "",
+   "facts": {
+    "head_before": "5d378dd2b06af5dd6f8e11dc40e67710b6e363b6",
+    "head_after": "5d378dd2b06af5dd6f8e11dc40e67710b6e363b6",
+    "review": {
+     "commit_id": "5d378dd2b06af5dd6f8e11dc40e67710b6e363b6",
+     "id": 6357972533,
+     "state": "APPROVED"
+    }
+   },
+   "started_at": "2026-12-15T18:49:25Z",
+   "report": {
+    "blocking": 0,
+    "summary": "Approved PR #8 in round 1 with no blocking findings. The new GET /api/rooms/{room}/bookings/count route returns 200 { room, upcoming }, counting only confirmed bookings in that room that start after now. Unknown rooms return 0. A blank or over-50-character room name returns 400 in the ADR-003 shape, checked by a new zod schema (lib/validation/room.ts). The route calls await connection() before the database read. The ticket asked for db.booking.count directly in the route, which would break ADR-002, so the coder put the count in a small repository function (countUpcomingBookings in lib/repo/bookings.ts) and flagged the deviation in the PR and notes as CLAUDE.md rule 9 requires. I agree with that choice. There are unit, integration and e2e tests, and the e2e tests cover the three cases the ticket asks for. There are no new dependencies and no changes to .github/, .claude/ or .factory/ apart from notes. Two non-blocking notes: the e2e test fills the database with raw SQL, which breaks if the schema or date format changes; and the blank-name e2e test could also check which field the error points to. The review-body temp file .review-body.md is still in the repo root (untracked) because deleting it needed approval, and it should be deleted."
+   }
+  }
+ },
+ "decision": {
+  "action": "dispatch",
+  "rule": "ci_green",
+  "reason": "CI green on a coder commit",
+  "thread": "7",
+  "role": "reviewer",
+  "round": "1",
+  "trigger": "ci_green",
+  "sha": "5d378dd2b06af5dd6f8e11dc40e67710b6e363b6",
+  "add": [
+   "factory:stage/review"
+  ],
+  "remove": [
+   "factory:stage/building",
+   "factory:approved"
+  ],
+  "route_run": "49619503974",
+  "event": "workflow_run",
+  "sender": "booking-factory-coder[bot]"
+ },
+ "steps": [
+  {
+   "name": "Validate payload",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Create role token",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Bot identity",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 2
+  },
+  {
+   "name": "Snapshot before",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Run actions/checkout@v4",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Read role from main",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Run actions/setup-node@v4",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 3
+  },
+  {
+   "name": "Run npm ci",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 27
+  },
+  {
+   "name": "Playwright browser",
+   "status": "completed",
+   "conclusion": "skipped",
+   "seconds": 0
+  },
+  {
+   "name": "Restore session",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Build context and arguments",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Run Claude",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 51
+  },
+  {
+   "name": "Save session id",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Save session",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Collect facts",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 2
+  },
+  {
+   "name": "Guard check",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Classify outcome",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Flag for a person",
+   "status": "completed",
+   "conclusion": "skipped",
+   "seconds": 0
+  },
+  {
+   "name": "Run record",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Upload run record",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Upload trace",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  }
+ ],
+ "trace": {
+  "toolCounts": {
+   "Bash": 6,
+   "Write": 1,
+   "StructuredOutput": 1
+  },
+  "steps": [
+   {
+    "n": 1,
+    "tool": "Bash",
+    "summary": "cd /home/runner/work/booking-factory/booking-factory; ls docs/adr; cat docs/adr/*; gh issue view 7; cat .fact…"
+   },
+   {
+    "n": 2,
+    "tool": "Bash",
+    "summary": "cd /home/runner/work/booking-factory/booking-factory; cat lib/validation/*.ts | head -30; grep -n \"e2e.db\\|be…"
+   },
+   {
+    "n": 3,
+    "tool": "Bash",
+    "summary": "cd /home/runner/work/booking-factory/booking-factory; cat > /tmp/review.md <<'EOF' **Reviewer · round 1** ###…",
+    "isError": true
+   },
+   {
+    "n": 4,
+    "tool": "Write",
+    "summary": ".review-body.md"
+   },
+   {
+    "n": 5,
+    "tool": "Bash",
+    "summary": "cd /home/runner/work/booking-factory/booking-factory; gh pr review 8 --approve --body-file .review-body.md &&…",
+    "isError": true
+   },
+   {
+    "n": 6,
+    "tool": "Bash",
+    "summary": "cd /home/runner/work/booking-factory/booking-factory; gh pr view 8 --json reviews --jq '.reviews[] | .state +…"
+   },
+   {
+    "n": 7,
+    "tool": "Bash",
+    "summary": "cd /home/runner/work/booking-factory/booking-factory; gh pr review 8 --approve --body-file .review-body.md; g…"
+   },
+   {
+    "n": 8,
+    "tool": "StructuredOutput",
+    "summary": "returned its report"
+   }
+  ],
+  "finalText": "{\"blocking\":0,\"summary\":\"Approved PR #8 in round 1 with no blocking findings. The new GET /api/rooms/{room}/bookings/count route returns 200 { room, upcoming }, counting only confirmed bookings in that room that start after now. Unknown rooms return 0. A blank or over-50-character room name returns 400 in the ADR-003 shape, checked by a new zod schema (lib/validation/room.ts). The route calls await connection() before the database read. The ticket asked for db.booking.count directly in the route, which would break ADR-002, so the coder put the count in a small repository function (countUpcomingBookings in lib/repo/bookings.ts) and flagged the deviation in the PR and notes as CLAUDE.md rule 9 requires. I agree with that choice. There are unit, integration and e2e tests, and the e2e tests cover the three cases the ticket asks for. There are no new dependencies and no changes to .github/, .claude/ or .factory/ apart from notes. Two non-blocking notes: the e2e test fills the database with raw SQL, which breaks if the schema or date format changes; and the blank-name e2e test could also check which field the error points to. The review-body temp file .review-body.md is still in the repo root (untracked) because deleting it needed approval, and it should be deleted.\"}"
+ }
+}

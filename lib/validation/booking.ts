@@ -47,3 +47,12 @@ export const bookingInputSchema = z
   });
 
 export type BookingInput = z.infer<typeof bookingInputSchema>;
+
+// Route param `[id]` for /api/bookings/{id}/...: a positive integer written in digits.
+export const bookingIdParamsSchema = z.object({
+  id: z
+    .string()
+    .regex(/^\d+$/, "Booking id must be a positive integer")
+    .transform(Number)
+    .pipe(z.number().int().positive().max(Number.MAX_SAFE_INTEGER)),
+});

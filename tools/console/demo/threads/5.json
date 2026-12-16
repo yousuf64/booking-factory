@@ -1,0 +1,361 @@
+{
+ "ticket": {
+  "number": 5,
+  "title": "Create a booking via the API",
+  "state": "open",
+  "url": "https://github.com/yousuf64/booking-factory/issues/5",
+  "labels": [
+   "factory:approved"
+  ],
+  "pr": {
+   "number": 6,
+   "title": "Create a booking via the API (#5)",
+   "state": "open",
+   "merged": false,
+   "headRef": "factory/5",
+   "headSha": "9d5a05d04c0403e06dd4c6c5162eb50dca183932",
+   "author": "booking-factory-coder[bot]",
+   "url": "https://github.com/yousuf64/booking-factory/pull/6",
+   "lastReviewState": "APPROVED",
+   "lastReviewBy": "booking-factory-reviewer[bot]"
+  },
+  "updatedAt": "2026-12-15T18:46:07Z",
+  "ciOnHead": {
+   "status": "completed",
+   "conclusion": "success",
+   "url": "https://github.com/yousuf64/booking-factory/actions/runs/49618308902"
+  },
+  "stage": "approved"
+ },
+ "events": [
+  {
+   "at": "2026-12-15T18:18:20Z",
+   "kind": "label",
+   "actor": "yousuf64",
+   "text": "added factory:ready",
+   "tone": "info"
+  },
+  {
+   "at": "2026-12-15T18:18:23Z",
+   "kind": "route",
+   "actor": "router",
+   "text": "→ coder · round 1",
+   "detail": "rule ready_label: ready label added by a person",
+   "url": "https://github.com/yousuf64/booking-factory/actions/runs/49613205979"
+  },
+  {
+   "at": "2026-12-15T18:18:30Z",
+   "kind": "label",
+   "actor": "github-actions[bot]",
+   "text": "removed factory:ready",
+   "tone": "info"
+  },
+  {
+   "at": "2026-12-15T18:18:33Z",
+   "kind": "label",
+   "actor": "github-actions[bot]",
+   "text": "added factory:stage/building",
+   "tone": "info"
+  },
+  {
+   "at": "2026-12-15T18:18:38Z",
+   "kind": "agent",
+   "actor": "coder",
+   "text": "coder round 1: ok",
+   "detail": "fresh session · 20 turns · I added `POST /api/bookings` on branch `factory/5` and opened PR #6. Typecheck, lint, unit and integration tests (22) and e2e tests (6) all pass locally. A valid request creates a `confirmed` booking and returns `201 { booking }` with a `Location: /api/bookings/{id}` header. Bad input returns `400 { error: \"invalid_input\", issues }`, and an overlap returns `409 { error: \"overlap\", conflictingId }`. The existing zod schema now also rejects bookings longer than 8 hours (issue on `endsAt`) and start or end times that are not on a 15-minute boundary with zero seconds (issue on the field at fault); `guestName` and `room` are still trimmed. In the repository layer, `createBooking` checks for overlaps and inserts in one transaction. Only confirmed bookings in the same room count, and bookings that just touch are allowed. It returns either the new booking or the conflicting booking's id. An integration test sends two overlapping requests at the same time and checks that exactly one succeeds. Choices the ticket didn't specify are listed in the PR and in `.factory/notes/5.md`: the response is wrapped as `{ booking }`, exactly 8 hours is allowed, a body that isn't JSON gets the same 400, and room names are matched case-sensitively. One gap is left open: the `Location` header points to `GET /api/bookings/{id}`, which doesn't exist yet and is outside this ticket.",
+   "url": "/runs/49613253756",
+   "tone": "good"
+  },
+  {
+   "at": "2026-12-15T18:21:41Z",
+   "kind": "commit",
+   "actor": "booking-factory-coder[bot]",
+   "text": "pushed 7f2f95c",
+   "detail": "Create a booking via POST /api/bookings",
+   "url": "https://github.com/yousuf64/booking-factory/commit/7f2f95c5a373f3fcadff39de75f596ad2c89f8a5"
+  },
+  {
+   "at": "2026-12-15T18:21:52Z",
+   "kind": "pr",
+   "actor": "booking-factory-coder[bot]",
+   "text": "opened PR #6",
+   "detail": "Create a booking via the API (#5)",
+   "url": "https://github.com/yousuf64/booking-factory/pull/6"
+  },
+  {
+   "at": "2026-12-15T18:23:14Z",
+   "kind": "ci",
+   "actor": "CI",
+   "text": "success on 7f2f95c",
+   "url": "https://github.com/yousuf64/booking-factory/actions/runs/49613939129",
+   "tone": "good"
+  },
+  {
+   "at": "2026-12-15T18:23:18Z",
+   "kind": "route",
+   "actor": "router",
+   "text": "→ reviewer · round 1",
+   "detail": "rule ci_green: CI green on a coder commit",
+   "url": "https://github.com/yousuf64/booking-factory/actions/runs/49614217261"
+  },
+  {
+   "at": "2026-12-15T18:23:34Z",
+   "kind": "label",
+   "actor": "github-actions[bot]",
+   "text": "removed factory:stage/building",
+   "tone": "info"
+  },
+  {
+   "at": "2026-12-15T18:23:35Z",
+   "kind": "label",
+   "actor": "github-actions[bot]",
+   "text": "added factory:stage/review",
+   "tone": "info"
+  },
+  {
+   "at": "2026-12-15T18:23:41Z",
+   "kind": "agent",
+   "actor": "reviewer",
+   "text": "reviewer round 1: ok",
+   "detail": "fresh session · 11 turns · I approved PR #6 (round 1 of 3) with no blocking findings, and confirmed the approval is on the PR. `POST /api/bookings` meets all seven acceptance criteria. It returns `201` with `{ booking }` and a `Location` header. Bad input returns ADR-003's `400 invalid_input` shape, a non-JSON body included. `guestName` and `room` are trimmed. Over 8 hours is rejected with the issue on `endsAt`, and the 15-minute boundary check (zero seconds and ms) flags whichever field is off. Overlaps return `409` with `conflictingId`: touching bookings are allowed and cancelled ones don't count. The overlap check and the insert run in one interactive transaction in `lib/repo` (ADR-002). There are unit tests for the new rules, integration tests for create, overlap, touching, cancelled and a two-request race, and e2e tests for 201, 400 and 409. ADR-002 and ADR-003 are followed, `await connection()` comes first, there are no new dependencies and only the notes file under `.factory/` changed. The assumptions are reasonable. I left three non-blocking notes: the e2e tests use fixed rooms and times, so a second run against a database that isn't reset would get `409`; the generated Prisma `Booking` type would be clearer than the `ReturnType` alias; and an e2e case for the 15-minute rule would be cheap to add. The review body file I wrote, `.review-body.md`, is still in the working directory because removing it needed approval; it is untracked and can be deleted.",
+   "url": "/runs/49614295919",
+   "tone": "good"
+  },
+  {
+   "at": "2026-12-15T18:25:27Z",
+   "kind": "review",
+   "actor": "booking-factory-reviewer[bot]",
+   "text": "approved on 7f2f95c",
+   "detail": "Reviewer · round 1",
+   "url": "https://github.com/yousuf64/booking-factory/pull/6#pullrequestreview-6357563032",
+   "tone": "good"
+  },
+  {
+   "at": "2026-12-15T18:25:31Z",
+   "kind": "route",
+   "actor": "router",
+   "text": "labels: +factory:approved",
+   "detail": "rule reviewer_approved: the reviewer approved; waiting for a person to merge",
+   "url": "https://github.com/yousuf64/booking-factory/actions/runs/49614677974"
+  },
+  {
+   "at": "2026-12-15T18:25:40Z",
+   "kind": "label",
+   "actor": "github-actions[bot]",
+   "text": "removed factory:stage/review",
+   "tone": "info"
+  },
+  {
+   "at": "2026-12-15T18:25:42Z",
+   "kind": "label",
+   "actor": "github-actions[bot]",
+   "text": "added factory:approved",
+   "tone": "info"
+  },
+  {
+   "at": "2026-12-15T18:28:15Z",
+   "kind": "review",
+   "actor": "yousuf64",
+   "text": "changes requested on 7f2f95c",
+   "detail": "The transaction looks right, but acceptance criterion 7 (\"two simultaneous requests can't both succeed\") isn't proven by any test.",
+   "url": "https://github.com/yousuf64/booking-factory/pull/6#pullrequestreview-6357607715",
+   "tone": "warn"
+  },
+  {
+   "at": "2026-12-15T18:28:18Z",
+   "kind": "route",
+   "actor": "router",
+   "text": "→ coder · round 1",
+   "detail": "rule person_changes: changes requested by yousuf64",
+   "url": "https://github.com/yousuf64/booking-factory/actions/runs/49615253372"
+  },
+  {
+   "at": "2026-12-15T18:28:28Z",
+   "kind": "label",
+   "actor": "github-actions[bot]",
+   "text": "removed factory:approved",
+   "tone": "info"
+  },
+  {
+   "at": "2026-12-15T18:28:29Z",
+   "kind": "label",
+   "actor": "github-actions[bot]",
+   "text": "added factory:stage/building",
+   "tone": "info"
+  },
+  {
+   "at": "2026-12-15T18:28:34Z",
+   "kind": "agent",
+   "actor": "coder",
+   "text": "coder round 1: ok",
+   "detail": "resumed session · 16 turns · I made the concurrency test for acceptance criterion 7 stricter and pushed it as f14fa93 to PR #6. The test now runs the race 20 times. Each time it starts two overlapping `createBooking` calls in the same room at once (`Promise.all`) and checks three things: exactly one succeeds, the other returns `{ ok: false, error: \"overlap\", conflictingId: <winner id> }`, and only one row is saved. SQLite never reported a busy/locked error. With one Prisma client, the better-sqlite3 adapter runs transactions one at a time (an in-process mutex is taken before `BEGIN`), so the second call sees the first booking and returns a clean `overlap`. That is why I added no busy/locked handling to the repository layer. This only holds inside one server process. With several processes the second request could get a busy error instead of `overlap`; I noted that, and the fix if it ever matters, under Open in `.factory/notes/5.md` and on the PR. Unit and integration tests (22), typecheck and lint pass; I didn't re-run e2e because no routes or pages changed. I also explained the finding in a PR comment.",
+   "url": "/runs/49615306997",
+   "tone": "good"
+  },
+  {
+   "at": "2026-12-15T18:30:31Z",
+   "kind": "commit",
+   "actor": "booking-factory-coder[bot]",
+   "text": "pushed f14fa93",
+   "detail": "Prove concurrent overlapping creates: exactly one wins, the other gets overlap",
+   "url": "https://github.com/yousuf64/booking-factory/commit/f14fa93037e4ef00c52fa2817fec41112a6b52cd"
+  },
+  {
+   "at": "2026-12-15T18:30:37Z",
+   "kind": "comment",
+   "actor": "booking-factory-coder[bot]",
+   "text": "commented on the PR",
+   "detail": "Addressed the review (AC 7) in f14fa93.",
+   "url": "https://github.com/yousuf64/booking-factory/pull/6#issuecomment-7745553751"
+  },
+  {
+   "at": "2026-12-15T18:31:55Z",
+   "kind": "ci",
+   "actor": "CI",
+   "text": "success on f14fa93",
+   "url": "https://github.com/yousuf64/booking-factory/actions/runs/49615740328",
+   "tone": "good"
+  },
+  {
+   "at": "2026-12-15T18:31:58Z",
+   "kind": "route",
+   "actor": "router",
+   "text": "→ reviewer · round 1",
+   "detail": "rule ci_green: CI green on a coder commit",
+   "url": "https://github.com/yousuf64/booking-factory/actions/runs/49616015029"
+  },
+  {
+   "at": "2026-12-15T18:32:09Z",
+   "kind": "label",
+   "actor": "github-actions[bot]",
+   "text": "removed factory:stage/building",
+   "tone": "info"
+  },
+  {
+   "at": "2026-12-15T18:32:11Z",
+   "kind": "label",
+   "actor": "github-actions[bot]",
+   "text": "added factory:stage/review",
+   "tone": "info"
+  },
+  {
+   "at": "2026-12-15T18:32:18Z",
+   "kind": "agent",
+   "actor": "reviewer",
+   "text": "reviewer round 1: ok",
+   "detail": "resumed session · 10 turns · I approved PR #6 again at f14fa93 (round 1 of 3) with no blocking findings. This commit answers a person's round-1 request for changes. They said acceptance criterion 7 (two simultaneous requests can't both succeed) needed a real concurrency test, and that if SQLite reported busy/locked, the repository should still return a clean `overlap`. The integration test now runs the race 20 times. Each run fires two overlapping `createBooking` calls at once and checks for exactly one winner, a loser of exactly `{ ok: false, error: \"overlap\", conflictingId: <winner id> }`, and a single row afterwards. The coder found that SQLite never reports busy/locked here, and I confirmed why in the installed adapter: it takes a mutex before `BEGIN`, so transactions from one client run one after the other. So the repository needs no busy/locked handling. The finding is in the notes, and the multi-process case is under *Open* with a suggested fix. The commit changes only the test and the notes, so the rest of my earlier review still holds. `.review-body.md`, the file I wrote the review body to, is still untracked in the working directory and can be deleted.",
+   "url": "/runs/49616083935",
+   "tone": "good"
+  },
+  {
+   "at": "2026-12-15T18:33:35Z",
+   "kind": "review",
+   "actor": "booking-factory-reviewer[bot]",
+   "text": "approved on f14fa93",
+   "detail": "Reviewer · round 1 (re-review at f14fa93)",
+   "url": "https://github.com/yousuf64/booking-factory/pull/6#pullrequestreview-6357698001",
+   "tone": "good"
+  },
+  {
+   "at": "2026-12-15T18:33:40Z",
+   "kind": "route",
+   "actor": "router",
+   "text": "labels: +factory:approved",
+   "detail": "rule reviewer_approved: the reviewer approved; waiting for a person to merge",
+   "url": "https://github.com/yousuf64/booking-factory/actions/runs/49616358794"
+  },
+  {
+   "at": "2026-12-15T18:33:56Z",
+   "kind": "label",
+   "actor": "github-actions[bot]",
+   "text": "removed factory:stage/review",
+   "tone": "info"
+  },
+  {
+   "at": "2026-12-15T18:33:57Z",
+   "kind": "label",
+   "actor": "github-actions[bot]",
+   "text": "added factory:approved",
+   "tone": "info"
+  },
+  {
+   "at": "2026-12-15T18:43:00Z",
+   "kind": "commit",
+   "actor": "yousuf64",
+   "text": "pushed 9d5a05d",
+   "detail": "Notes: decide room-name matching stays case-sensitive (#5)",
+   "url": "https://github.com/yousuf64/booking-factory/commit/9d5a05d04c0403e06dd4c6c5162eb50dca183932"
+  },
+  {
+   "at": "2026-12-15T18:44:29Z",
+   "kind": "ci",
+   "actor": "CI",
+   "text": "success on 9d5a05d",
+   "url": "https://github.com/yousuf64/booking-factory/actions/runs/49618308902",
+   "tone": "good"
+  },
+  {
+   "at": "2026-12-15T18:44:33Z",
+   "kind": "route",
+   "actor": "router",
+   "text": "→ reviewer · round 2",
+   "detail": "rule ci_green: CI green on a commit by yousuf",
+   "url": "https://github.com/yousuf64/booking-factory/actions/runs/49618599268"
+  },
+  {
+   "at": "2026-12-15T18:44:44Z",
+   "kind": "label",
+   "actor": "github-actions[bot]",
+   "text": "removed factory:approved",
+   "tone": "info"
+  },
+  {
+   "at": "2026-12-15T18:44:45Z",
+   "kind": "label",
+   "actor": "github-actions[bot]",
+   "text": "added factory:stage/review",
+   "tone": "info"
+  },
+  {
+   "at": "2026-12-15T18:44:49Z",
+   "kind": "agent",
+   "actor": "reviewer",
+   "text": "reviewer round 2: ok",
+   "detail": "resumed session · 7 turns · I approved PR #6 at 9d5a05d (round 2 of 3) with no blocking findings, and nothing is left over from earlier rounds. My round-1 reviews had no blocking findings. The person's acceptance-criterion-7 request was fixed in f14fa93 with a 20-run concurrency test that checks for exactly one winner and a clean `overlap` for the loser. The new commit was written by the repo owner and changes only `.factory/notes/5.md`. It records their decision to keep room matching case-sensitive, because room names will come from a fixed list in a later ticket. That matches what the code already does, so no code change is needed. I raised no new non-blocking points. `.review-body.md`, the file I wrote the review body to, is still untracked in the working directory and can be deleted.",
+   "url": "/runs/49618654292",
+   "tone": "good"
+  },
+  {
+   "at": "2026-12-15T18:45:54Z",
+   "kind": "review",
+   "actor": "booking-factory-reviewer[bot]",
+   "text": "approved on 9d5a05d",
+   "detail": "Reviewer · round 2",
+   "url": "https://github.com/yousuf64/booking-factory/pull/6#pullrequestreview-6357896576",
+   "tone": "good"
+  },
+  {
+   "at": "2026-12-15T18:45:58Z",
+   "kind": "route",
+   "actor": "router",
+   "text": "labels: +factory:approved",
+   "detail": "rule reviewer_approved: the reviewer approved; waiting for a person to merge",
+   "url": "https://github.com/yousuf64/booking-factory/actions/runs/49618893987"
+  },
+  {
+   "at": "2026-12-15T18:46:06Z",
+   "kind": "label",
+   "actor": "github-actions[bot]",
+   "text": "removed factory:stage/review",
+   "tone": "info"
+  },
+  {
+   "at": "2026-12-15T18:46:07Z",
+   "kind": "label",
+   "actor": "github-actions[bot]",
+   "text": "added factory:approved",
+   "tone": "info"
+  }
+ ],
+ "notes": "# #5 · Create a booking via the API\n\n## Decisions\n\n- `POST /api/bookings` returns `201 { booking }` (wrapped, mirroring `GET`'s `{ bookings }`) with `Location: /api/bookings/{id}`.\n- 8-hour limit and 15-minute boundaries live in `bookingInputSchema` (`superRefine`); boundary check is `getTime() % 15min === 0` in UTC, so seconds and milliseconds must be zero. Exactly 8 hours is allowed.\n- The existing \"end after start\" rule is kept; the 8-hour issue is only added when end > start, so each bad field gets one clear issue.\n- A body that isn't valid JSON is treated as `undefined` and goes through zod, so it returns the same `400 invalid_input` shape.\n- `createBooking` returns a result union `{ ok: true, booking } | { ok: false, error: \"overlap\", conflictingId }` and runs the check + insert in `db.$transaction` (interactive). The better-sqlite3 adapter serialises transactions with a mutex; an integration test fires two overlapping creates at once and expects exactly one to win.\n- Round 1 human review (AC 7): the concurrency integration test now runs 20 times. Each time it fires two overlapping `createBooking` calls via `Promise.all` and asserts that exactly one succeeds and the other returns `{ ok: false, error: \"overlap\", conflictingId: <winner id> }`. **Finding:** SQLite never reported `SQLITE_BUSY`/locked. With one Prisma client, `@prisma/adapter-better-sqlite3` serialises interactive transactions with an in-process mutex (`#mutex.acquire()` before `BEGIN`). The second transaction only starts after the first commits, so it sees the new row and returns `overlap`. No busy/locked handling was added to the repo, because there is nothing to catch on this path.\n- Overlap = same room (exact match after trimming), status `confirmed`, `existing.startsAt < new.endsAt && existing.endsAt > new.startsAt`. If several conflict, the earliest-starting one is reported.\n\n## Open\n\n- ~~Room matching is case-sensitive (\"Orchid\" ≠ \"orchid\"); the ticket doesn't say.~~ **Decided by a person:** keep it case-sensitive for now; room names come from a fixed list in a later ticket.\n- `GET /api/bookings/{id}` (target of `Location`) does not exist yet; out of scope here.\n- Across multiple server processes (separate connections), the mutex doesn't apply. `BEGIN` is deferred, so the second writer could get `SQLITE_BUSY` instead of `overlap`. Fine for the single-process POC; if that changes, use `BEGIN IMMEDIATE` or a busy timeout plus a retry that maps to `overlap`.\n- Prisma CLI prints a major-version upgrade notice; ignored (no dependency changes).\n\n## Next\n\n- Reviewer: check the result-union API of `createBooking` and the `{ booking }` response shape.\n"
+}

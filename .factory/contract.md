@@ -32,7 +32,7 @@ Setup: `docs/factory-setup.md`.
 | comment `/code …` | collaborator | | **coder** (`comment`, comment as instruction) |
 | comment `/review` | collaborator | open PR | **reviewer** (`comment`) at the PR head |
 
-**Round** = number of "changes requested" reviews by the reviewer bot on the PR, plus 1.
+**Round** = number of "changes requested" reviews on the PR (by the reviewer bot or a person), plus 1. The **round limit** counts only the reviewer bot's requests.
 `FACTORY_PAUSED=true` (repo variable) turns every action into a skip.
 
 ## Labels

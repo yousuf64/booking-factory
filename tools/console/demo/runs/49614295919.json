@@ -1,0 +1,261 @@
+{
+ "run": {
+  "runId": 49614295919,
+  "workflow": "Factory agent",
+  "title": "reviewer · #5 · r1",
+  "event": "repository_dispatch",
+  "actor": "github-actions[bot]",
+  "status": "completed",
+  "conclusion": "success",
+  "createdAt": "2026-12-15T18:23:41Z",
+  "updatedAt": "2026-12-15T18:25:46Z",
+  "url": "https://github.com/yousuf64/booking-factory/actions/runs/49614295919",
+  "headBranch": "main",
+  "headSha": "cb1e283eef6f81a099b4e78bea2199a652d0460b",
+  "role": "reviewer",
+  "thread": 5,
+  "round": 1,
+  "ciFix": false,
+  "record": {
+   "v": 1,
+   "thread": 5,
+   "role": "reviewer",
+   "round": 1,
+   "run_id": "49614295919",
+   "trigger": "ci_green",
+   "route_run": "49614217261",
+   "bot": "booking-factory-reviewer[bot]",
+   "session": "fresh",
+   "session_id": "16153edd-5f76-4433-9fbf-6bd5d4cd64a7",
+   "turns": 11,
+   "duration_s": 38,
+   "outcome": "ok",
+   "failure": null,
+   "reason": "",
+   "facts": {
+    "head_before": "7f2f95c5a373f3fcadff39de75f596ad2c89f8a5",
+    "head_after": "7f2f95c5a373f3fcadff39de75f596ad2c89f8a5",
+    "review": {
+     "commit_id": "7f2f95c5a373f3fcadff39de75f596ad2c89f8a5",
+     "id": 6357563032,
+     "state": "APPROVED"
+    }
+   },
+   "started_at": "2026-12-15T18:23:50Z",
+   "report": {
+    "blocking": 0,
+    "summary": "I approved PR #6 (round 1 of 3) with no blocking findings, and confirmed the approval is on the PR. `POST /api/bookings` meets all seven acceptance criteria. It returns `201` with `{ booking }` and a `Location` header. Bad input returns ADR-003's `400 invalid_input` shape, a non-JSON body included. `guestName` and `room` are trimmed. Over 8 hours is rejected with the issue on `endsAt`, and the 15-minute boundary check (zero seconds and ms) flags whichever field is off. Overlaps return `409` with `conflictingId`: touching bookings are allowed and cancelled ones don't count. The overlap check and the insert run in one interactive transaction in `lib/repo` (ADR-002). There are unit tests for the new rules, integration tests for create, overlap, touching, cancelled and a two-request race, and e2e tests for 201, 400 and 409. ADR-002 and ADR-003 are followed, `await connection()` comes first, there are no new dependencies and only the notes file under `.factory/` changed. The assumptions are reasonable. I left three non-blocking notes: the e2e tests use fixed rooms and times, so a second run against a database that isn't reset would get `409`; the generated Prisma `Booking` type would be clearer than the `ReturnType` alias; and an e2e case for the 15-minute rule would be cheap to add. The review body file I wrote, `.review-body.md`, is still in the working directory because removing it needed approval; it is untracked and can be deleted."
+   }
+  }
+ },
+ "decision": {
+  "action": "dispatch",
+  "rule": "ci_green",
+  "reason": "CI green on a coder commit",
+  "thread": "5",
+  "role": "reviewer",
+  "round": "1",
+  "trigger": "ci_green",
+  "sha": "7f2f95c5a373f3fcadff39de75f596ad2c89f8a5",
+  "add": [
+   "factory:stage/review"
+  ],
+  "remove": [
+   "factory:stage/building"
+  ],
+  "route_run": "49614217261",
+  "event": "workflow_run",
+  "sender": "booking-factory-coder[bot]"
+ },
+ "steps": [
+  {
+   "name": "Validate payload",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Create role token",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 5
+  },
+  {
+   "name": "Bot identity",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 4
+  },
+  {
+   "name": "Snapshot before",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Run actions/checkout@v4",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Read role from main",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Run actions/setup-node@v4",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 12
+  },
+  {
+   "name": "Run npm ci",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 23
+  },
+  {
+   "name": "Playwright browser",
+   "status": "completed",
+   "conclusion": "skipped",
+   "seconds": 0
+  },
+  {
+   "name": "Restore session",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Build context and arguments",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Run Claude",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 57
+  },
+  {
+   "name": "Save session id",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Save session",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Collect facts",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 2
+  },
+  {
+   "name": "Guard check",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Classify outcome",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Flag for a person",
+   "status": "completed",
+   "conclusion": "skipped",
+   "seconds": 0
+  },
+  {
+   "name": "Run record",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Upload run record",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 2
+  },
+  {
+   "name": "Upload trace",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  }
+ ],
+ "trace": {
+  "toolCounts": {
+   "Bash": 8,
+   "Write": 1,
+   "StructuredOutput": 1
+  },
+  "steps": [
+   {
+    "n": 1,
+    "tool": "Bash",
+    "summary": "cd /home/runner/work/booking-factory/booking-factory; ls docs/adr; cat docs/adr/*; gh issue view 5; cat .fact…"
+   },
+   {
+    "n": 2,
+    "tool": "Bash",
+    "summary": "cd /home/runner/work/booking-factory/booking-factory; git checkout -q 7f2f95c5a373f3fcadff39de75f596ad2c89f8a…",
+    "isError": true
+   },
+   {
+    "n": 3,
+    "tool": "Bash",
+    "summary": "git rev-parse HEAD; git show 7f2f95c5:tests/unit/booking-validation.test.ts | head -25; git show 7f2f95c5:lib…"
+   },
+   {
+    "n": 4,
+    "tool": "Bash",
+    "summary": "cat > /tmp/review.md <<'EOF' **Reviewer · round 1** All seven acceptance criteria are met, and each new behav…",
+    "isError": true
+   },
+   {
+    "n": 5,
+    "tool": "Write",
+    "summary": ".review-body.md"
+   },
+   {
+    "n": 6,
+    "tool": "Bash",
+    "summary": "gh pr review 6 --approve --body-file .review-body.md && rm .review-body.md",
+    "isError": true
+   },
+   {
+    "n": 7,
+    "tool": "Bash",
+    "summary": "gh pr view 6 --json reviews --jq '.reviews[] | {state, author: .author.login, start: (.body[0:40])}'"
+   },
+   {
+    "n": 8,
+    "tool": "Bash",
+    "summary": "gh pr review 6 --approve --body-file .review-body.md"
+   },
+   {
+    "n": 9,
+    "tool": "Bash",
+    "summary": "gh pr view 6 --json reviews --jq '.reviews[] | {state, author: .author.login}'"
+   },
+   {
+    "n": 10,
+    "tool": "StructuredOutput",
+    "summary": "returned its report"
+   }
+  ],
+  "finalText": "{\"blocking\":0,\"summary\":\"I approved PR #6 (round 1 of 3) with no blocking findings, and confirmed the approval is on the PR. `POST /api/bookings` meets all seven acceptance criteria. It returns `201` with `{ booking }` and a `Location` header. Bad input returns ADR-003's `400 invalid_input` shape, a non-JSON body included. `guestName` and `room` are trimmed. Over 8 hours is rejected with the issue on `endsAt`, and the 15-minute boundary check (zero seconds and ms) flags whichever field is off. Overlaps return `409` with `conflictingId`: touching bookings are allowed and cancelled ones don't count. The overlap check and the insert run in one interactive transaction in `lib/repo` (ADR-002). There are unit tests for the new rules, integration tests for create, overlap, touching, cancelled and a two-request race, and e2e tests for 201, 400 and 409. ADR-002 and ADR-003 are followed, `await connection()` comes first, there are no new dependencies and only the notes file under `.factory/` changed. The assumptions are reasonable. I left three non-blocking notes: the e2e tests use fixed rooms and times, so a second run against a database that isn't reset would get `409`; the generated Prisma `Booking` type would be clearer than the `ReturnType` alias; and an e2e case for the 15-minute rule would be cheap to add. The review body file I wrote, `.review-body.md`, is still in the working directory because removing it needed approval; it is untracked and can be deleted.\"}"
+ }
+}

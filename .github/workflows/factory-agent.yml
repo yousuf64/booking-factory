@@ -76,7 +76,7 @@ jobs:
           BOT: ${{ steps.bot.outputs.login }}
         run: |
           BR="factory/$THREAD"
-          PR=$(gh pr list --repo "$REPO" --head "$BR" --state open --json number --jq '.[0].number // empty')
+          PR=$(gh pr list --repo "$REPO" --head "$BR" --state open --json number,isCrossRepository --jq '[.[] | select(.isCrossRepository | not)][0].number // empty')
           HEAD=$(gh api "repos/$REPO/branches/$BR" --jq .commit.sha 2>/dev/null || true)
           [[ "$HEAD" =~ ^[0-9a-f]{40}$ ]] || HEAD=""   # gh prints the error body on 404
           LAST_REVIEW=0
@@ -242,7 +242,7 @@ jobs:
           LAST_REVIEW: ${{ steps.before.outputs.last_review }}
         run: |
           BR="factory/$THREAD"
-          PR=$(gh pr list --repo "$REPO" --head "$BR" --state open --json number --jq '.[0].number // empty')
+          PR=$(gh pr list --repo "$REPO" --head "$BR" --state open --json number,isCrossRepository --jq '[.[] | select(.isCrossRepository | not)][0].number // empty')
           HEAD=$(gh api "repos/$REPO/branches/$BR" --jq .commit.sha 2>/dev/null || true)
           [[ "$HEAD" =~ ^[0-9a-f]{40}$ ]] || HEAD=""   # gh prints the error body on 404
           REVIEW='{}'

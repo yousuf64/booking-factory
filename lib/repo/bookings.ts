@@ -43,3 +43,16 @@ export async function createBooking(input: BookingInput): Promise<CreateBookingR
     return { ok: true, booking };
   });
 }
+
+// Cancel a booking. The status check and the write are one conditional update,
+// so two concurrent cancels can't both succeed.
+export async function cancelBooking(id: number) {
+  const { count } = await db.booking.updateMany({
+    where: { id, status: { not: "cancelled" } },
+    data: { status: "cancelled" },
+  });
+  const booking = await db.booking.findUnique({ where: { id } });
+  if (!booking) return { ok: false as const, error: "not_found" as const };
+  if (count === 0) return { ok: false as const, error: "already_cancelled" as const };
+  return { ok: true as const, booking };
+}
