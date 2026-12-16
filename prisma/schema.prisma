@@ -17,6 +17,23 @@ model Booking {
   endsAt    DateTime
   status    String   @default("confirmed") // "confirmed" | "cancelled"
   createdAt DateTime @default(now())
+  seriesId  Int? // null for single bookings (ADR-004)
+  series    Series?  @relation(fields: [seriesId], references: [id])
 
   @@index([room, startsAt])
+  @@index([seriesId])
+}
+
+// A recurring series (ADR-004). Its occurrences are ordinary Booking rows with seriesId set.
+// No status column: a series counts as cancelled when nothing in the future is left to cancel.
+model Series {
+  id        Int       @id @default(autoincrement())
+  guestName String
+  room      String
+  timeZone  String // IANA name, stored as given
+  frequency String // "weekdays" | "weekly" | "biweekly"
+  until     String? // YYYY-MM-DD; exactly one of until and count is set
+  count     Int?
+  createdAt DateTime  @default(now())
+  bookings  Booking[]
 }
