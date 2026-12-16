@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useState } from "react";
 import { useJson } from "@/components/use-json";
 import { ErrorBox, Loading, TurnChip, stageColor } from "@/components/ui";
 import { BRIEF_STAGES, STAGES, isBrief, yourTurn } from "@/lib/data/derive.ts";
@@ -34,21 +35,48 @@ function Card({ t, all }: { t: Ticket; all: Ticket[] }) {
   );
 }
 
+const DONE_SHOWN = 3;
+
+/** One stage column. Empty stages shrink to a header so the stages with work stay in view. */
+function Column({ s, tickets, all }: { s: { stage: Stage; label: string; needsPerson?: boolean }; tickets: Ticket[]; all: Ticket[] }) {
+  const [showAll, setShowAll] = useState(false);
+  const empty = tickets.length === 0;
+  const capped = s.stage === "done" && !showAll && tickets.length > DONE_SHOWN;
+  const shown = capped ? tickets.slice(0, DONE_SHOWN) : tickets;
+  return (
+    <div
+      style={{
+        flex: empty ? "0 0 128px" : "0 0 260px",
+        background: empty ? "var(--white)" : stageColor(s.stage),
+        border: "var(--bw) solid var(--line)",
+        borderRadius: "var(--radius-sm)",
+        padding: empty ? "10px 10px" : 12,
+        display: "flex",
+        flexDirection: "column",
+        gap: 12,
+        opacity: empty ? 0.75 : 1,
+      }}
+    >
+      <div className="display" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8, fontSize: empty ? 12 : 15, color: empty ? "var(--grey-dark)" : "var(--ink)" }}>
+        <span className="caps">{s.needsPerson ? "● " : ""}{s.label}</span>
+        <span style={{ background: "var(--white)", border: "var(--bw-sm) solid var(--line-strong)", borderRadius: "var(--radius-sm)", padding: "0 8px", fontSize: empty ? 12 : 14, color: "var(--ink)" }}>{tickets.length}</span>
+      </div>
+      {shown.map((t) => <Card key={t.number} t={t} all={all} />)}
+      {s.stage === "done" && tickets.length > DONE_SHOWN && (
+        <button type="button" onClick={() => setShowAll(!showAll)} style={{ background: "none", border: "none", padding: 0, textAlign: "left", fontWeight: 700, fontSize: 13, textDecoration: "underline", cursor: "pointer" }}>
+          {showAll ? "Show fewer" : `+ ${tickets.length - DONE_SHOWN} more`}
+        </button>
+      )}
+    </div>
+  );
+}
+
 function Lane({ stages, tickets, all }: { stages: { stage: Stage; label: string; needsPerson?: boolean }[]; tickets: Ticket[]; all: Ticket[] }) {
   return (
-    <div style={{ display: "flex", gap: 18, overflowX: "auto", paddingBottom: 12 }}>
-      {stages.map((s) => {
-        const inStage = tickets.filter((t) => t.stage === s.stage);
-        return (
-          <div key={s.stage} style={{ flex: "0 0 240px", background: inStage.length ? stageColor(s.stage) : "var(--white)", border: "var(--bw) solid var(--line)", borderRadius: "var(--radius-sm)", padding: 12, display: "flex", flexDirection: "column", gap: 12 }}>
-            <div className="display" style={{ display: "flex", justifyContent: "space-between", fontSize: 15 }}>
-              <span className="caps">{s.needsPerson ? "● " : ""}{s.label}</span>
-              <span style={{ background: "var(--white)", border: "var(--bw-sm) solid var(--line-strong)", borderRadius: "var(--radius-sm)", padding: "0 8px", fontSize: 14 }}>{inStage.length}</span>
-            </div>
-            {inStage.map((t) => <Card key={t.number} t={t} all={all} />)}
-          </div>
-        );
-      })}
+    <div style={{ display: "flex", alignItems: "flex-start", gap: 14, overflowX: "auto", paddingBottom: 12 }}>
+      {stages.map((s) => (
+        <Column key={s.stage} s={s} tickets={tickets.filter((t) => t.stage === s.stage)} all={all} />
+      ))}
     </div>
   );
 }
