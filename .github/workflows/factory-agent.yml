@@ -74,6 +74,14 @@ jobs:
                 if [ -n "$B" ] && gh api "repos/$REPO/branches/feature/$B" --jq .name >/dev/null 2>&1; then BASE="feature/$B"; KIND=brief_ticket; fi
               fi ;;
             spec|architect|planner) BRANCH="factory/brief-$THREAD"; KIND=design ;;
+            gardener|scribe)
+              # Crew: the thread must be this role's home issue, opened by the crew workflow.
+              gh issue view "$THREAD" --repo "$REPO" --json author,labels,body | jq -e --arg m "factory-crew-home: $ROLE" \
+                '(.author.login == "github-actions" or .author.login == "app/github-actions")
+                 and ([.labels[].name] | index("factory:crew-home") != null) and ((.body // "") | contains($m))' >/dev/null \
+                || { echo "::error::#$THREAD is not the $ROLE crew home issue"; exit 1; }
+              KIND=crew; BRANCH="crew/$ROLE"
+              [ "$ROLE" = scribe ] && BRANCH="crew/release-notes-$(date -u +%Y-%m-%d)" ;;
             *) echo "::error::unknown role '$ROLE'"; exit 1 ;;
           esac
           { echo "BRANCH=$BRANCH"; echo "BASE=$BASE"; echo "KIND=$KIND"; } >> "$GITHUB_ENV"
@@ -153,6 +161,7 @@ jobs:
           NODE=$(yq '.factory.node // true' "$D/fm.yml")
           ALLOW=$(yq '.factory.allow | join(",")' "$D/fm.yml")
           SCHEMA=$(yq -o=json -I=0 '.factory.output_schema' "$D/fm.yml")
+          CREW=$(yq '.factory.crew // ""' "$D/fm.yml")   # observe | propose for crew roles
           if [ "$ROLE" = spec ]; then MAXR=$(yq '.design.max_question_rounds // 2' "$D/config.yml")
           else MAXR=$(yq '.review.max_rounds' "$D/config.yml"); fi
           # Write allowlist (design roles): the guard hook reads it next to itself, and the
@@ -170,7 +179,7 @@ jobs:
           done
           jq -e --arg r "$ROLE" '.[$r].tools | index("StructuredOutput")' "$D/agents.json" >/dev/null \
             || { echo "::error::$ROLE tools must include StructuredOutput"; exit 1; }
-          { echo "dir=$D"; echo "max_turns=$MAXT"; echo "playwright=$PW"; echo "node=$NODE"; echo "allow=$ALLOW"; echo "schema=$SCHEMA"; echo "max_rounds=$MAXR"; } >> "$GITHUB_OUTPUT"
+          { echo "crew=$CREW"; echo "dir=$D"; echo "max_turns=$MAXT"; echo "playwright=$PW"; echo "node=$NODE"; echo "allow=$ALLOW"; echo "schema=$SCHEMA"; echo "max_rounds=$MAXR"; } >> "$GITHUB_OUTPUT"
           echo "role $ROLE · max turns $MAXT · playwright $PW · node $NODE · max rounds $MAXR · write paths: $(paste -sd ' ' "$D/hooks/write_paths")"
           jq -c --arg r "$ROLE" '.[$r] | {model, tools, hooks: (.hooks | keys)}' "$D/agents.json"
 
@@ -188,9 +197,11 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       # ── Session ─────────────────────────────────────────────────────────────
+      # Crew runs start fresh every time: findings are de-duplicated by key, not by memory,
+      # and a nightly session would only grow.
       - name: Restore session
         id: restore
-        if: steps.before.outputs.skip != 'true'
+        if: steps.before.outputs.skip != 'true' && env.KIND != 'crew'
         uses: actions/cache/restore@v4
         with:
           path: ~/.claude/projects
@@ -234,6 +245,7 @@ jobs:
             case "$KIND" in
               brief_ticket) echo "- part of a brief: this ticket's PR goes into the brief's feature branch ($BASE); the factory merges it after CI and the reviewer approve" ;;
               feature) echo "- this thread is a brief in delivery: the PR is the feature PR ($BRANCH → main) carrying all its tickets (final pass)" ;;
+              crew) echo "- this is a crew run (${{ github.event.client_payload.trigger }}): the thread is your home issue; your branch, if you push, is $BRANCH into $BASE" ;;
               ci_fix) echo "- this thread is a CI fix: CI went red on $BASE after a merge; the fix PR goes into $BASE${SESSION_FROM:+ (you made ticket #$SESSION_FROM, whose merge broke it)}" ;;
             esac
             echo "- PR: $PR_NUMBER (0 = none yet)"
@@ -276,7 +288,7 @@ jobs:
           if [ -n "$SID" ]; then echo "$SID" > ~/.claude/projects/.factory-session-id; fi
 
       - name: Save session
-        if: always() && steps.before.outputs.skip != 'true'
+        if: always() && steps.before.outputs.skip != 'true' && env.KIND != 'crew'
         uses: actions/cache/save@v4
         with:
           path: ~/.claude/projects
@@ -383,6 +395,7 @@ jobs:
           REVIEW: ${{ steps.facts.outputs.review }}
           VIOLATIONS: ${{ steps.guard.outputs.violations }}
           COMMENTED: ${{ steps.facts.outputs.commented }}
+          CREW: ${{ steps.role.outputs.crew }}
         run: |
           RES='{}'
           if [ -n "$EXEC_FILE" ] && [ -f "$EXEC_FILE" ]; then
@@ -408,6 +421,9 @@ jobs:
               questions)
                 if [ "$ROLE" != spec ]; then OUTCOME=stopped; FAILURE=error; REASON="only the spec role asks questions"
                 elif [ "$COMMENTED" != true ]; then OUTCOME=stopped; FAILURE=no_questions; REASON="reported questions, but posted no comment"; fi ;;
+              findings)
+                if [ "$CREW" != observe ]; then OUTCOME=stopped; FAILURE=error; REASON="only observe crew agents report findings"
+                elif [ "$CHANGED" = true ]; then OUTCOME=stopped; FAILURE=guard_violation; REASON="an observe crew agent pushed"; fi ;;
               blocked) OUTCOME=stopped; FAILURE=blocked; REASON=$(jq -r '.blocked_reason // "no reason given"' <<<"$S") ;;
               pushed)
                 if [ "$CHANGED" != true ]; then OUTCOME=stopped; FAILURE=no_push; REASON="reported a push, but the branch head did not change"
@@ -459,6 +475,65 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh issue edit "$THREAD" --repo "$REPO" --add-label factory:needs-approval
 
+      # Crew: the workflow (not the agent) files an observe agent's findings as issues, within
+      # the configured limit, never twice for the same key; then logs the run on the home issue.
+      - name: Crew findings and log
+        id: crew
+        if: always() && env.KIND == 'crew' && steps.before.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          D: ${{ steps.role.outputs.dir }}
+          OUTCOME: ${{ steps.outcome.outputs.outcome }}
+          CLAIM: ${{ steps.outcome.outputs.claim }}
+          FAILURE: ${{ steps.outcome.outputs.failure }}
+          REASON: ${{ steps.outcome.outputs.reason }}
+          STRUCT: ${{ steps.outcome.outputs.struct }}
+          PR_AFTER: ${{ steps.facts.outputs.pr }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh() { local i rc=0; for i in 1 2 3; do command gh "$@" && return 0; rc=$?; [ "$i" -lt 3 ] && sleep $((i * 5)); done; return "$rc"; }
+          S="${STRUCT:-}"; [ -z "$S" ] && S='{}'
+          FILED='[]'; DUP='[]'; OVER='[]'
+          if [ "$OUTCOME" = ok ] && [ "$CLAIM" = findings ]; then
+            MAX=$(yq ".crew.$ROLE.max_issues // 3" "$D/config.yml")
+            # Every issue the crew ever filed for this role (open or closed): a closed one was
+            # decided by a person, so it isn't filed again either.
+            SEEN=$(gh api "repos/$REPO/issues?state=all&labels=factory:crew&per_page=100" --paginate \
+              --jq '.[] | (.body // "") | capture("factory-crew: (?<k>[a-z0-9/-]+)") | .k' | sort -u | jq -R . | jq -sc .)
+            while IFS= read -r F; do
+              KEY=$(jq -r .key <<<"$F")
+              [[ "$KEY" =~ ^[a-z0-9][a-z0-9-]{2,59}$ ]] || continue
+              if jq -e --arg k "$ROLE/$KEY" 'index($k) != null' >/dev/null <<<"$SEEN"; then DUP=$(jq -c --arg k "$KEY" '. + [$k]' <<<"$DUP"); continue; fi
+              if [ "$(jq length <<<"$FILED")" -ge "$MAX" ]; then OVER=$(jq -c --arg k "$KEY" '. + [$k]' <<<"$OVER"); continue; fi
+              TITLE=$(jq -r '.title | .[0:100]' <<<"$F")
+              {
+                jq -r '.body | .[0:4000]' <<<"$F"
+                echo; echo "**Evidence**"
+                jq -r '.evidence[] | "- " + .' <<<"$F"
+                echo; echo "---"
+                echo "Filed by the **$ROLE** crew agent ([run]($RUN_URL), home #$THREAD) · kind \`$(jq -r .kind <<<"$F")\`. Nothing happens until a person labels this issue \`factory:ready\`; close it if it isn't worth doing (it won't be filed again)."
+                echo; echo "<!-- factory-crew: $ROLE/$KEY -->"
+              } > "$RUNNER_TEMP/finding.md"
+              if URL=$(gh issue create --repo "$REPO" --title "$TITLE" --body-file "$RUNNER_TEMP/finding.md" --label factory:crew); then
+                FILED=$(jq -c --argjson n "${URL##*/}" --arg k "$KEY" '. + [{number: $n, key: $k}]' <<<"$FILED")
+              fi
+            done < <(jq -c '.findings // [] | .[]' <<<"$S")
+          fi
+          {
+            echo "**Crew** · $ROLE run ([log]($RUN_URL)): **${OUTCOME:-stopped}**${FAILURE:+ · \`$FAILURE\`: $REASON}"
+            echo
+            jq -r '.summary // ""' <<<"$S"
+            [ "$(jq length <<<"$FILED")" -gt 0 ] && { echo; echo "Filed: $(jq -r 'map("#\(.number)") | join(", ")' <<<"$FILED")"; }
+            [ "$(jq length <<<"$DUP")" -gt 0 ] && echo "Already filed before: $(jq -r 'join(", ")' <<<"$DUP")"
+            [ "$(jq length <<<"$OVER")" -gt 0 ] && echo "Over the limit, not filed: $(jq -r 'join(", ")' <<<"$OVER")"
+            [ "${PR_AFTER:-0}" != 0 ] && { echo; echo "Opened for review: #$PR_AFTER"; }
+            true
+          } > "$RUNNER_TEMP/crew-log.md"
+          gh issue comment "$THREAD" --repo "$REPO" --body-file "$RUNNER_TEMP/crew-log.md" >/dev/null || echo "::warning::couldn't post the crew log"
+          jq -nc --argjson filed "$FILED" --argjson dup "$DUP" --argjson over "$OVER" '{filed: $filed, duplicates: $dup, over_limit: $over}' > "$RUNNER_TEMP/crew.json"
+          echo "crew=$(cat "$RUNNER_TEMP/crew.json")" >> "$GITHUB_OUTPUT"
+          cat "$RUNNER_TEMP/crew.json"
+
       - name: Run record
         if: always()
         env:
@@ -477,6 +552,7 @@ jobs:
           COMMENT_URL: ${{ steps.facts.outputs.comment_url }}
           ROUND_MAX: ${{ steps.role.outputs.max_rounds }}
           BOT: ${{ steps.bot.outputs.login }}
+          CREW_FACTS: ${{ steps.crew.outputs.crew }}
         run: |
           mkdir -p out
           [ -n "$EXEC_FILE" ] && [ -f "$EXEC_FILE" ] && cp "$EXEC_FILE" out/trace.json
@@ -488,13 +564,13 @@ jobs:
                 --argjson turns "${TURNS:-0}" --argjson duration_s "${DURATION:-0}" \
                 --arg outcome "${OUTCOME:-stopped}" --arg failure "$FAILURE" --arg reason "$REASON" \
                 --arg head_before "$HEAD_BEFORE" --arg head_after "$HEAD_AFTER" --argjson review "$R" --arg comment_url "$COMMENT_URL" \
-                --arg started_at "$STARTED_AT" --argjson report "$S" \
+                --arg started_at "$STARTED_AT" --argjson report "$S" --argjson crew "${CREW_FACTS:-null}" \
                 '{v:1, thread:$thread, role:$role, round:$round,
                   round_max:(if $round_max == "" then null else ($round_max | tonumber) end), run_id:$run_id, trigger:$trigger, route_run:$route_run,
                   bot:$bot, session:$session, session_id:$session_id, turns:$turns, duration_s:$duration_s,
                   outcome:$outcome, failure:(if $failure == "" then null else $failure end), reason:$reason,
                   facts:{head_before:$head_before, head_after:$head_after, review:$review,
-                         comment_url:(if $comment_url == "" then null else $comment_url end)},
+                         comment_url:(if $comment_url == "" then null else $comment_url end), crew:$crew},
                   started_at:$started_at, report:$report}' > out/record.json
           cat out/record.json
           {

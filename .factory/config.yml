@@ -6,3 +6,19 @@ ci:
   max_fix_attempts: 2    # coder CI-fix runs per round before → factory:needs-human
 design:
   max_question_rounds: 2 # spec question rounds on a brief; at the limit the spec writes down assumptions instead
+# Crew: standing agents that run on a schedule and file work into the pipeline. They never skip
+# review or gates. The schedules themselves live in .github/workflows/factory-crew.yml (GitHub
+# reads cron only from workflow files); `when` here is for people and the console.
+crew:
+  gardener:
+    enabled: true
+    level: observe           # files issues; a person labels one factory:ready to have it done
+    when: nightly 02:00 UTC
+    does: Finds drift between the code and its ADRs, spec and conventions, stale docs and test gaps. Files small, ready-to-do issues.
+    max_issues: 3            # per run; duplicates (same finding key) are never filed twice
+  scribe:
+    enabled: true
+    level: propose           # opens a PR; a person reviews and merges it
+    when: weekly, Friday 16:00 UTC
+    does: Writes release notes from the PRs merged into main since the last notes.
+    max_open_prs: 1          # no new notes while last week's PR is still open
