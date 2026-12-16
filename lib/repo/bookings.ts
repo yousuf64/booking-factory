@@ -51,6 +51,21 @@ export async function countUpcomingBookings(room: string, now: Date = new Date()
   });
 }
 
+// Every room that appears on at least one booking (any status), sorted by name, with its
+// upcoming count: the same rule as `countUpcomingBookings` (confirmed, starts after `now`).
+export async function listRoomsWithUpcoming(now: Date = new Date()) {
+  const [rooms, upcoming] = await Promise.all([
+    db.booking.findMany({ distinct: ["room"], select: { room: true }, orderBy: { room: "asc" } }),
+    db.booking.groupBy({
+      by: ["room"],
+      where: { status: "confirmed", startsAt: { gt: now } },
+      _count: { _all: true },
+    }),
+  ]);
+  const counts = new Map(upcoming.map((g) => [g.room, g._count._all]));
+  return rooms.map(({ room }) => ({ room, upcoming: counts.get(room) ?? 0 }));
+}
+
 // Cancel a booking. The status check and the write are one conditional update,
 // so two concurrent cancels can't both succeed.
 export async function cancelBooking(id: number) {
