@@ -2,7 +2,7 @@
 
 The state of the agentic software factory POC: what's built, what's decided, what's been proven, and what's next. **Update this file at the end of each piece of work.**
 
-_Last updated: 2026-12-16 (approach B live on #9: #13 and #14 building in parallel)_
+_Last updated: 2026-12-16 (approach B live on #9: #13, #14 merged into feature/9; #15 building)_
 
 ## In one paragraph
 
@@ -223,7 +223,11 @@ Agents talk to each other and to people only through GitHub; the ticket and brie
 | Apply step: app token for merges, updates and the feature PR; workflow token for the rest; conflict → coder | ✅ Local | extracted step against a recording `gh` |
 | Runner: branch and base from GitHub facts | ✅ Local | replayed on #13, #9, #7 (and the feature-branch path) |
 | Live: `factory:build` → `feature/9` created, #13 and #14 started in parallel, #15–#18 wait | ✅ | #9: router decision in 1 run, branch at `d9a0794` |
-| Live: tickets merged into `feature/9` → dependents start → feature PR → final pass → person merges | ⬜ | #9 |
+| Live: coder runs on `factory/<n>` with base `feature/9`, PRs into `feature/9`, guard clean | ✅ | #13 → PR #19 (28 turns), #14 → PR #20 (16 turns) |
+| Live: reviewer approves an up-to-date ticket PR → the factory merges it (app token) → ticket closed | ✅ | PR #19 merged 08:01, #13 `factory:done` |
+| Live: approved PR behind `feature/9` → updated from its base → merged without a second review | ⚠️ Found a bug, fixed | PR #20: GitHub carried the approval onto the update's merge commit, so "already reviewed" skipped and #20 sat approved. Fixed in `a78a578` (approved PR into a feature branch reviewed at its head → merge); the stuck router run re-ran and merged #20 |
+| Live: a merge starts the dependents | ✅ | #20 merged → #14 closed → #15 started (08:29) |
+| Live: remaining merges → feature PR → final pass → person merges | ⬜ | #9 |
 
 ## Decisions log
 
