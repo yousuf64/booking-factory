@@ -2,7 +2,7 @@
 
 The state of the agentic software factory POC: what's built, what's decided, what's been proven, and what's next. **Update this file at the end of each piece of work.**
 
-_Last updated: 2026-12-16 (review round 2 noted: 51 findings, 9 security fixes first)_
+_Last updated: 2026-12-16 (post-merge red live; Crew slice 1 in progress)_
 
 ## In one paragraph
 
@@ -43,6 +43,8 @@ A ticket labeled `factory:ready` is implemented by a **coder** agent, checked by
 | 4c | Delivery: approach B for 2+ tickets; one-ticket briefs straight to `main`; fewest-tickets planner; done labels on merge | ✅ Approach B live on #9 (6 tickets → feature PR #25, final pass approved). Fewest-tickets rule and one-ticket brief closure added 2026-12-16 (39 router cases + 30 regressions); first live one-ticket brief still to come |
 | 4d | Lights-out track: risk rules, gate modes (`human` → `review` → `notify` → `dark`), agent design review, reconciler, budget caps, notifications, audit view | ⬜ Planned, after 4b and 4c |
 | 4e | Console: agent conversations (transcript view, sessions, nested subagents, links from the timeline) | ⬜ Planned |
+| 5a | **Post-merge red** (replaces the planned "CI doctor" crew agent): CI red on `main` or `feature/*` after a merge → rerun once → flake issue, or a CI-fix issue for the coder whose ticket broke it | ✅ Live drill passed end to end (see below) |
+| 5b | **Crew** slice 1: standing agents on a schedule that file work (Gardener, Release scribe), shared crew workflow and config, Crew tab in the console | 🟡 In progress |
 | R2 | Review round 2: four parallel subagent reviews (router, runner + guard, roles, console), 51 findings, the severe ones verified | 📝 Noted in [`factory-hardening.md`](factory-hardening.md#review-round-2-2026-12-16-four-parallel-subagent-reviews): 9 security fixes first (R2-1…R2-9), then stalls and wrong outcomes |
 
 ## Test matrix (slice 1, on real tickets)
@@ -273,6 +275,24 @@ Agents talk to each other and to people only through GitHub; the ticket and brie
 | GitHub API blip during the after-run checks | ⚠️ Found a gap, fixed | #15's coder finished (PR #21, 107 tests green), but a 503 in "Collect facts" made it look like `no_push` and flagged #15. Fixed in `4313e85`: API calls in the before/after steps retry 3× with backoff; if facts still can't be read, the stop is `facts_unavailable`, not a misleading `no_push`. #15 unflagged, CI decision re-run → reviewer |
 | Live: remaining merges → feature PR → final pass → person merges | ⬜ | #9 |
 
+### Post-merge red: results (2026-12-16)
+
+Rules in the contract (*Post-merge red*). Router: 13 new cases (55 in the approach B suite, 30 regressions, all passing); the Apply step checked against a recording `gh` (issue create → dispatch on the new issue with `session_from`; rerun).
+
+| Behaviour | Status | Evidence |
+|---|---|---|
+| Red push CI, attempt 1 → the router reruns the failed jobs | ✅ | drill branch `feature/29`, run 49822873528 attempt 2 |
+| A rerun started with the workflow token still fires the router | ✅ | the attempt-2 completion was routed (it was the open question) |
+| Green on the rerun → "Flaky CI" issue (`factory:crew`), no code changes | ✅ | #32 (drill: a test that fails on attempt 1 only) |
+| Still red after a ticket's merge → CI-fix issue, coder on it, brief gets `factory:ci-red` | ✅ | #33 broke the 8-hour limit (`>=`) → #35 opened, coder started with base `feature/29`, kind `ci_fix` |
+| The coder's session is resumed from the ticket that broke it | ⚠️ Wired, not proven | the runner looked for `claude-session-33-coder-`; #33 was opened by hand, so there was none and the run started fresh |
+| Coder fixes the cause, not the test | ✅ | PR #36 restored `>`, kept #33's other change, cited the spec and #5's notes; 1 run |
+| Fix PR → reviewer approves → the factory merges it into the feature branch → issue done | ✅ | PR #36 merged, #35 `factory:done` |
+| Feature branch green again → `factory:ci-red` cleared, tickets carry on | ✅ | #29: "CI is green again on `feature/29`" |
+| Red after a person's push or a feature PR into `main` → issue for a person; already red → left alone; the fix itself still red → `needs-human` | ✅ Local | router cases |
+
+Drill issues #29, #30, #32, #33 closed and their branches deleted. The slice-1 **CI-fix** path (red CI on a coder's own PR) is still unproven live: the fix PR was green first time.
+
 ## Decisions log
 
 | Date | Decision | Why |
@@ -311,6 +331,8 @@ Agents talk to each other and to people only through GitHub; the ticket and brie
 | 2026-12-16 | **"Your turn" is a label** (`needs-answers`, `needs-approval`, plus existing `approved`, `needs-human`); one console function derives what to do from them | GitHub and the console agree; a brief never waits silently |
 | 2026-12-16 | Comments on a brief after the questions get a **reply** pointing to Request changes on the design PR | One clear way to steer each stage; nothing ignored silently |
 | 2026-12-16 | Router gets **`pull-requests: write`** | Needed to reply on PRs; safe because workflow tokens may not approve PRs in this repo (checked) and router code is read from `main` only |
+| 2026-12-16 | **No CI doctor agent: the coder whose ticket broke a branch fixes it** (post-merge red, a router rule). Flake vs break is decided by rerunning the failed jobs once; the culprit is the PR whose merge commit went red | The user's idea; on PRs the coder already fixes CI, so the only gap was after a merge. Fixed rules are cheaper and more predictable than an agent reading logs, and the author has the context |
+| 2026-12-16 | **Crew slice 1: Gardener (Observe) + Release scribe (Propose)**; crew agents have read-only tools and return findings, the crew workflow files the issues (limits, de-duplication); each crew agent has a home issue as its thread; crew issues need a person's `factory:ready` | Proves both autonomy levels; keeps "agents never set labels or decide transitions"; reuses runner, sessions and console. Security waits for CodeQL (a setting), the prod watcher for an environment |
 | 2026-12-16 | **Make the repo public** to get branch protection without GitHub Pro; first fix M1 (write permission for person-driven actions) and H4 (ignore fork PRs), and scan for secrets | Public exposes reviews/forks to anyone; secrets scan of git history, 41 artifacts, 68 run logs: clean |
 
 ## Open items
@@ -324,6 +346,8 @@ Agents talk to each other and to people only through GitHub; the ticket and brie
 - A reviewer sent to a commit it already reviewed (only possible via `/review`) may report without submitting a review, which is flagged as `no_review`. Seen during the watchdog check; harmless, but `/review` on an unchanged commit should probably be a no-op.
 - **Compound Bash commands** are denied by the coder's allow list and waste turns (seen in the console). The self-review spike found them allowed on CLI 2.1.346 when every part is allowed: recheck on Actions.
 - **Agent thinking is published:** traces (artifacts) include the agents' thinking blocks, and the repo is public, so anyone signed in to GitHub can download them. All traces were scanned for secrets when going public (clean). Option: strip thinking before upload (then the console can't show it either).
+- A post-merge red on a **feature branch** that isn't a factory ticket's merge files an issue for a person; if that issue is labeled `factory:ready`, its coder works against `main`, not the feature branch. Fine for now (rare); fix by carrying the base marker on that issue too.
+- Ticket PRs still in flight into a red feature branch can go red themselves and spend CI-fix attempts on someone else's break; `factory:ci-red` only stops new tickets from starting.
 - Console: `npm run dev` hasn't been tried outside the preview sandbox; first live load of a ticket timeline takes ~10–15 s.
 
 ## Next
