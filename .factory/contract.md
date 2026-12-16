@@ -61,6 +61,10 @@ Setup: `docs/factory-setup.md`.
 | CI green on the feature PR | | | **reviewer** on the brief's thread: the **final pass** (spec requirement table, cross-ticket consistency) |
 | final pass approves / requests changes | reviewer bot | | `factory:approved` on the brief (a person reviews and merges into `main`) / the **brief's coder** fixes on `feature/<brief>` (rounds and limit as for tickets) |
 
+| PR **merged into `main`** from `factory/<n>` | | | ticket: `factory:done`, stage/approved labels cleared, closed. If it belongs to a brief **without** a feature branch (one ticket) and all the brief's tickets are now closed: the brief too, with a comment |
+| feature PR **merged into `main`** | | | the brief: `factory:done`, stage/build/planned/approved labels cleared, closed |
+
+- **One-ticket briefs:** no feature branch; the ticket's PR goes into `main` (the reviewer also checks it against the spec), and the brief is done when it merges. The planner uses the fewest tickets, 1–6.
 - Dependencies come from the plan's front matter on `main` and the tickets' `factory-plan` markers, never from free text.
 - Branch and base are decided by the agent workflow from GitHub facts: the brief's own thread works on `feature/<brief>` (into `main`); a ticket of a brief whose feature branch exists works on `factory/<n>` into `feature/<brief>`; one-ticket briefs and plain tickets go into `main`. The guard and secret scan compare against that base.
 - Merges, PR updates and the feature PR use the coder app's token (events made with `GITHUB_TOKEN` trigger no workflows).

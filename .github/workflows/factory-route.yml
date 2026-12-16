@@ -15,10 +15,11 @@ on:
   workflow_run:
     workflows: [CI]
     types: [completed]
-  # Ticket PRs merged into a brief's feature branch (approach B).
+  # Merges: ticket PRs into a brief's feature branch (approach B), and anything into main
+  # (done labels; a one-ticket brief is done when its ticket lands).
   pull_request:
     types: [closed]
-    branches: ["feature/**"]
+    branches: ["feature/**", main]
 
 # Merges into one feature branch are decided one at a time, so two merges can't both start
 # the same dependent ticket. Everything else runs in parallel.
@@ -105,7 +106,8 @@ jobs:
               gh api "repos/$REPO/git/refs" -f ref="refs/heads/$B" -f sha="$SHA" >/dev/null && echo "→ created $B at ${SHA:0:7}" >> "$GITHUB_STEP_SUMMARY"
             fi
             if [ "$(jq -r '.close // false' <<<"$I")" = true ]; then
-              gh issue close "$T" --repo "$REPO" --reason completed >/dev/null && echo "→ closed #$T" >> "$GITHUB_STEP_SUMMARY"
+              # Already closed (e.g. by "Closes #" on a merge into main) is fine.
+              if gh issue close "$T" --repo "$REPO" --reason completed >/dev/null 2>&1; then echo "→ closed #$T" >> "$GITHUB_STEP_SUMMARY"; fi
             fi
             PR=$(jq -r '.merge.pr // ""' <<<"$I")
             if [ -n "$PR" ]; then

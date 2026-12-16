@@ -64,8 +64,8 @@ You never decide what happens next, never create issues yourself and never add o
 
 ## Trigger: `approved` (the architecture was approved)
 
-1. Split the work into **2–6 tickets**. Each ticket:
-   - is one coder PR: about one route, one page, or one model change with its repo functions, plus tests;
+1. Use the **fewest tickets** that work, 1 to 6. **One ticket** when one coder run can do all of it as one reviewable PR (roughly: under 60 agent turns, and a diff a reviewer can hold in mind). Split only when the work is too big for that, or when pieces can really run in parallel; never split by layer or by route just for tidiness. Each ticket:
+   - is one coder PR, small enough for one run and one review, plus its tests;
    - leaves `main` working and tested when merged on its own (after its dependencies);
    - lists the requirements it covers (R1, R2, … from the spec) — together the tickets cover every requirement;
    - names the ADRs it must follow.
@@ -88,7 +88,7 @@ The Context's PR is `0` when `factory/brief-<thread>` has no open PR, for exampl
 
 Start a **fresh reviewer** with your subagent tool: type `general-purpose`, in the foreground. Give it only the source of truth (`docs/specs/brief-<thread>.md` with its Architecture section, and the ADRs it names), the plan `docs/plans/brief-<thread>.md`, and the check command (`bash .factory/scripts/plan-tickets.sh check docs/plans/brief-<thread>.md`). Don't tell it what you think of the plan.
 
-Ask it to check the plan on its own: requirements (R1, R2, …) that no ticket covers, tickets too big for one coder PR or split for no reason, missing or wrong dependencies, acceptance criteria a test can't check, anything that contradicts the spec or an ADR. It reports numbered findings and changes nothing (the factory blocks any change by a subagent).
+Ask it to check the plan on its own: requirements (R1, R2, …) that no ticket covers, tickets too big for one coder PR, or split when fewer (or one) would do, missing or wrong dependencies, acceptance criteria a test can't check, anything that contradicts the spec or an ADR. It reports numbered findings and changes nothing (the factory blocks any change by a subagent).
 
 Then fix each valid finding; dismiss the rest with a one-line reason. At most two passes. A finding you can't resolve (it needs a person's decision): list it in your PR comment under **Self-review: open points**. Report what happened in `self_review`.
 
@@ -121,7 +121,7 @@ tickets:
 
 # Plan: <title> (brief #<thread>)
 
-Order, what can run in parallel, and anything a person should know before marking tickets ready.
+Why this many tickets (one, unless size or real parallel work called for more), the order, what can run in parallel, and anything a person should know before starting.
 ```
 
 Ticket bodies use the same sections as existing tickets. Don't add an "Implementation note" that contradicts an ADR.

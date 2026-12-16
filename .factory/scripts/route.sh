@@ -474,10 +474,37 @@ case "$GITHUB_EVENT_NAME" in
   # ── A ticket PR was merged into a brief's feature branch ──────────────────
   pull_request)
     [ "$(ev .action)" = closed ] && [ "$(ev .pull_request.merged)" = true ] || skip none "PR closed without merging"
-    N=$(feature_thread_of_branch "$(ev .pull_request.base.ref)" || true)
-    [ -n "$N" ] || skip none "merged into $(ev .pull_request.base.ref), not a feature branch"
-    THREAD=$N
     [ "$(ev '.pull_request.head.repo.full_name // ""')" = "$REPO" ] || skip fork "PR from another repository"
+    BASE_REF=$(ev .pull_request.base.ref); HEAD_REF=$(ev .pull_request.head.ref)
+    if [ "$BASE_REF" = main ]; then
+      # Work landed on main: the issue is done (GitHub closes it via "Closes #"; labels are ours).
+      DONE_REMOVE="factory:stage/building,factory:stage/review,factory:approved,factory:ready,factory:needs-human,factory:build,factory:planned"
+      F=$(feature_thread_of_branch "$HEAD_REF" || true)
+      if [ -n "$F" ]; then
+        THREAD=$F
+        items=$(items_add '[]' '{thread: $t, close: true, add: ["factory:done"], remove: ($r | split(","))}' --arg t "$F" --arg r "$DONE_REMOVE")
+        out_batch feature_merged "feature PR merged: brief #$F is done" "$items"; exit 0
+      fi
+      T=$(thread_of_branch "$HEAD_REF" || true)
+      [ -n "$T" ] || skip none "merged $HEAD_REF into main: not a ticket or feature branch"
+      THREAD=$T
+      items=$(items_add '[]' '{thread: $t, close: true, add: ["factory:done"], remove: ($r | split(","))}' --arg t "$T" --arg r "$DONE_REMOVE")
+      REASON="ticket #$T merged into main"
+      # A brief delivered without a feature branch (one ticket) is done when its tickets are.
+      B=$(gh issue view "$T" --repo "$REPO" --json body --jq '.body // ""' | grep -oE 'factory-plan: brief-[0-9]+/' | head -1 | grep -oE '[0-9]+' || true)
+      if [ -n "$B" ] && ! branch_exists "feature/$B"; then
+        if plan_tickets "$B" | jq -e --argjson m "$T" 'length > 0 and all(.[]; .state == "closed" or .number == $m)' >/dev/null; then
+          items=$(items_add "$items" '{thread: $b, close: true, add: ["factory:done"], remove: ($r | split(",")),
+              comment: ("**Factory** · brief #" + $b + " is done: its work (ticket #" + $t + ") is merged into `main`.")}' \
+            --arg b "$B" --arg t "$T" --arg r "$DONE_REMOVE")
+          REASON="$REASON; brief #$B is done"
+        fi
+      fi
+      out_batch ticket_merged_main "$REASON" "$items"; exit 0
+    fi
+    N=$(feature_thread_of_branch "$BASE_REF" || true)
+    [ -n "$N" ] || skip none "merged into $BASE_REF, not main or a feature branch"
+    THREAD=$N
     T=$(thread_of_branch "$(ev .pull_request.head.ref)" || true)
     [ -n "$T" ] || skip none "merged branch $(ev .pull_request.head.ref) is not a ticket branch"
     [ "$PAUSED" = true ] && skip paused "factory is paused"

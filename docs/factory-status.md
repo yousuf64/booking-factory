@@ -2,7 +2,7 @@
 
 The state of the agentic software factory POC: what's built, what's decided, what's been proven, and what's next. **Update this file at the end of each piece of work.**
 
-_Last updated: 2026-12-16 (self-review rolled out to coder and planner; #9 feature PR #25 waits for an update and your merge)_
+_Last updated: 2026-12-16 (two ways in complete: fewest tickets, one-ticket briefs, done labels on merge)_
 
 ## In one paragraph
 
@@ -40,7 +40,7 @@ A ticket labeled `factory:ready` is implemented by a **coder** agent, checked by
 | 2c | Console: "your turn" (Needs you list, Board chips, page banner), Briefs lane, brief page with documents and its tickets | ✅ Checked live on #9 |
 | 4a | Hardening group 1, merge/close handling (M6), "update open PRs when `main` moves" | ⬜ Next; before #13–#18 go to the coder |
 | 4b | Self-review | 🟡 **Rolled out to the coder and planner** (simple version: instruction paragraph, ad-hoc `general-purpose` reviewer, background tasks off, guard blocks any change by a subagent; run page shows it). First live run on Actions confirms; spec, architect and reviewer later |
-| 4c | Delivery: approach B for 2+ tickets (feature branch, dependency-driven start, factory merges tickets, final pass, one human merge); coder reads the brief's spec; "needs a brief" escape | 🟡 Built and tested locally (30 router cases + 30 regressions, Apply step, base logic on real issues); first live run on #9 next. Fewest-tickets planner rule still to do |
+| 4c | Delivery: approach B for 2+ tickets; one-ticket briefs straight to `main`; fewest-tickets planner; done labels on merge | ✅ Approach B live on #9 (6 tickets → feature PR #25, final pass approved). Fewest-tickets rule and one-ticket brief closure added 2026-12-16 (39 router cases + 30 regressions); first live one-ticket brief still to come |
 | 4d | Lights-out track: risk rules, gate modes (`human` → `review` → `notify` → `dark`), agent design review, reconciler, budget caps, notifications, audit view | ⬜ Planned, after 4b and 4c |
 | 4e | Console: agent conversations (transcript view, sessions, nested subagents, links from the timeline) | ⬜ Planned |
 
@@ -297,6 +297,7 @@ Agents talk to each other and to people only through GitHub; the ticket and brie
 | 2026-12-16 | Design roles get a **write allowlist** (guard hook + diff check), no npm, Bash limited to git/gh | Least privilege from the start (part of hardening group 1's tool narrowing) |
 | 2026-12-16 | Slice 2 can run before hardening group 1; **planned tickets wait for group 1** before being marked ready | Design roles never run code; the coder does |
 | 2026-12-16 | **Two ways in:** ticket (`factory:ready`, slice-1 flow) or brief (`factory:brief`, design flow); the person chooses. A brief can have one ticket | Small changes shouldn't pay for design; a brief is about needing design, not size |
+| 2026-12-16 | **Planner uses the fewest tickets (1–6); one-ticket briefs go straight to `main`** and close when their ticket merges; merges into `main` set `factory:done` | #9 was split into 6 where 1–2 would do; splitting only pays for size or real parallel work |
 | 2026-12-16 | **Self-review: the simple version** (a paragraph in each role's instructions, ad-hoc `general-purpose` reviewer) instead of reviewer definitions | The user's call; the spike showed the same quality, as long as background tasks are off and the guard stops subagents from changing anything |
 | 2026-12-16 | **#9's tickets started before hardening group 1** (`factory:build` on #9) | The user's call: prove approach B live first; `main` stays protected by the person's final merge |
 | 2026-12-16 | **Approach B built** (the user chose it before hardening group 1); merges use the coder app's token; dependencies from the plan file and markers; branch/base from facts in the runner | Events from `GITHUB_TOKEN` trigger nothing; no free-text parsing; payload stays small |
@@ -312,7 +313,7 @@ Agents talk to each other and to people only through GitHub; the ticket and brie
 
 ## Open items
 
-- **Merged tickets keep their factory labels** (#3, #5, #7 closed but still `factory:approved`): no merge/close handling yet (hardening M6). Set `factory:done` and clear stage labels on merge.
+- ~~Merged tickets keep their factory labels~~: fixed 2026-12-16. A merge into `main` now sets `factory:done` and clears stage labels (router rule); #3, #5, #7 cleaned up by hand.
 - **Updating a PR's branch yourself blocks your own approval** (last-push approval rule): a bot must bring factory PRs up to date. Done by hand for #9 (planner r2); the "update open PRs when `main` moves" rule below should do it for all factory and design PRs.
 - **Keeping PRs up to date (decided 2026-12-16: live with it for now).** Branch protection stays as is. Pushes of factory and doc changes to `main` are batched to cause fewer updates. Options for later: a bot keeps PRs up to date (planned router rule), turning off "approval of the most recent push", or a merge queue (organization-owned repos only).
 - **Every push to `main` makes open factory PRs out of date** (required by branch protection, which is right). Bringing them up to date is manual (*Update branch* or `/code merge main…`); a router rule that updates open factory PRs when `main` moves would remove this churn.
