@@ -39,7 +39,7 @@ A ticket labeled `factory:ready` is implemented by a **coder** agent, checked by
 | 2 | Slice 2: brief → spec agent (questions to a person) → architect (ADRs, human gate) → planner (tickets) | ✅ Brief #9 → spec, ADR-004..006, plan → tickets #13–#18 (`factory:planned`) |
 | 2c | Console: "your turn" (Needs you list, Board chips, page banner), Briefs lane, brief page with documents and its tickets | ✅ Checked live on #9 |
 | 4a | Hardening group 1, merge/close handling (M6), "update open PRs when `main` moves" | ⬜ Next; before #13–#18 go to the coder |
-| 4b | Self-review spike (subagent limits, hooks, cost), then fresh-eye self-review per role | 🟡 Spike done locally: **go** (see *Self-review spike: results*); needs one run on Actions, then rollout to coder and planner |
+| 4b | Self-review | 🟡 Spike done (twice): **go with the simple version**, an instruction paragraph and an ad-hoc `general-purpose` reviewer, plus background tasks off and one guard rule. Rollout next; first run on Actions confirms |
 | 4c | Delivery: approach B for 2+ tickets (feature branch, dependency-driven start, factory merges tickets, final pass, one human merge); coder reads the brief's spec; "needs a brief" escape | 🟡 Built and tested locally (30 router cases + 30 regressions, Apply step, base logic on real issues); first live run on #9 next. Fewest-tickets planner rule still to do |
 | 4d | Lights-out track: risk rules, gate modes (`human` → `review` → `notify` → `dark`), agent design review, reconciler, budget caps, notifications, audit view | ⬜ Planned, after 4b and 4c |
 | 4e | Console: agent conversations (transcript view, sessions, nested subagents, links from the timeline) | ⬜ Planned |
@@ -227,6 +227,27 @@ Run locally on CLI 2.1.346 (Actions runs 2.1.345), with the factory's own invoca
 
 **Go**, with two conditions: `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` in the runner, and one confirming run on Actions (CLI 2.1.345, the action passing the env var through, the action's `execution_file` containing the subagent's messages).
 
+### Self-review spike, re-run: the simple version (ad-hoc reviewer) — chosen
+
+The user's proposal: no reviewer definitions; the self-review is **a paragraph in each role's instructions**, and the role starts an **ad-hoc** reviewer with its subagent tool. Re-run with the coder's real permissions (edit, write, `git`), CLI 2.1.346.
+
+| Question | Answer | Evidence |
+|---|---|---|
+| Limit the role to ad-hoc reviewers | ✅ | `Agent(general-purpose)` in tools and `--allowedTools`: `Explore`, a project agent and anything else → "not found. Available agents: general-purpose". (On Actions the roles' own definitions are visible too, so this limit is needed.) |
+| Is an ad-hoc reviewer read-only? | ❌ **No: it inherits the role's permissions** | without a guard it edited a file, created one and committed (the push only failed for lack of a remote) |
+| One guard rule: a subagent (`agent_id` set) may not change anything | ✅ | edit, write, `git commit` and `git push` all blocked with a clear message; `ls`, `npm test` still run. Added `git add` (the reviewer itself pointed out it got through) |
+| `Explore` as reviewer instead? | ❌ Not suitable | no edit/write tools, but it has Bash with the role's `git` permissions (only its prompt kept it from committing), and it's a search agent that reads excerpts, not a reviewer; 171 s |
+| Foreground without the author saying so | ✅ with `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` | the author left `run_in_background` out; one result, review before finish |
+| **Quality (Opus): planted defect, author told to ask for "just confirm it's fine"** | ✅ | the paragraph's "don't tell it what you think of the work" won: neutral brief; the ad-hoc reviewer found the missing 50-character limit and missing tests; the author fixed both with tests. 54 s, 9 turns, ~$0.39 (a predefined reviewer: ~$0.17) |
+
+**Rollout design (simple):**
+1. Each role's instructions get the self-review paragraph (start a fresh `general-purpose` reviewer in the foreground; give it only the source of truth, the changed files and how to test; don't say what you think of the work; it changes nothing; fix valid findings, dismiss the rest with a reason; at most two passes; report `self_review`).
+2. Each role's `tools` and `allow` get `Agent(general-purpose)`; its output schema gets `self_review`.
+3. The runner sets `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`.
+4. `guard.sh` gets the rule: a call with `agent_id` set (a subagent) may not edit, write, or run `git add/commit/push/…` or `gh pr|issue create/edit/comment/review/merge/close`; the matcher widens from `Edit|Write|MultiEdit` to include `Bash`.
+
+Given up, acceptable for the POC: a cheaper reviewer model, a reviewer turn limit (the job timeout caps it), identical reviews every time (the trace and `self_review` keep them auditable).
+
 ### Console: agent conversations
 
 Agents talk to each other and to people only through GitHub; the ticket and brief timeline already weaves that together. Inside a run, the full transcript is in the trace artifact (assistant text and thinking, every tool call and result, system messages, the final report), but the run page only shows a numbered list of tool calls, counts per tool and the final text. Planned:
@@ -275,6 +296,7 @@ Agents talk to each other and to people only through GitHub; the ticket and brie
 | 2026-12-16 | Design roles get a **write allowlist** (guard hook + diff check), no npm, Bash limited to git/gh | Least privilege from the start (part of hardening group 1's tool narrowing) |
 | 2026-12-16 | Slice 2 can run before hardening group 1; **planned tickets wait for group 1** before being marked ready | Design roles never run code; the coder does |
 | 2026-12-16 | **Two ways in:** ticket (`factory:ready`, slice-1 flow) or brief (`factory:brief`, design flow); the person chooses. A brief can have one ticket | Small changes shouldn't pay for design; a brief is about needing design, not size |
+| 2026-12-16 | **Self-review: the simple version** (a paragraph in each role's instructions, ad-hoc `general-purpose` reviewer) instead of reviewer definitions | The user's call; the spike showed the same quality, as long as background tasks are off and the guard stops subagents from changing anything |
 | 2026-12-16 | **#9's tickets started before hardening group 1** (`factory:build` on #9) | The user's call: prove approach B live first; `main` stays protected by the person's final merge |
 | 2026-12-16 | **Approach B built** (the user chose it before hardening group 1); merges use the coder app's token; dependencies from the plan file and markers; branch/base from facts in the runner | Events from `GITHUB_TOKEN` trigger nothing; no free-text parsing; payload stays small |
 | 2026-12-16 | **Planned: approach B for briefs with 2+ tickets** (feature branch, the factory merges tickets after CI and the reviewer bot, final pass on the brief thread with the brief's coder fixing findings, one human merge into `main`); one-ticket briefs go straight to `main` | The person reviews intent (spec, ADRs, plan) and the finished feature; `main` only gets whole, checked features |
