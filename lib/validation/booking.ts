@@ -37,7 +37,7 @@ export const bookingInputSchema = z
         message: "End time must be after start time",
         path: ["endsAt"],
       });
-    } else if (b.endsAt.getTime() - b.startsAt.getTime() >= MAX_BOOKING_MS) {
+    } else if (b.endsAt.getTime() - b.startsAt.getTime() > MAX_BOOKING_MS) {
       ctx.addIssue({
         code: "custom",
         message: "A booking may last at most 8 hours",
