@@ -314,6 +314,7 @@ Agents talk to each other and to people only through GitHub; the ticket and brie
 
 - **Merged tickets keep their factory labels** (#3, #5, #7 closed but still `factory:approved`): no merge/close handling yet (hardening M6). Set `factory:done` and clear stage labels on merge.
 - **Updating a PR's branch yourself blocks your own approval** (last-push approval rule): a bot must bring factory PRs up to date. Done by hand for #9 (planner r2); the "update open PRs when `main` moves" rule below should do it for all factory and design PRs.
+- **Keeping PRs up to date (decided 2026-12-16: live with it for now).** Branch protection stays as is. Pushes of factory and doc changes to `main` are batched to cause fewer updates. Options for later: a bot keeps PRs up to date (planned router rule), turning off "approval of the most recent push", or a merge queue (organization-owned repos only).
 - **Every push to `main` makes open factory PRs out of date** (required by branch protection, which is right). Bringing them up to date is manual (*Update branch* or `/code merge main…`); a router rule that updates open factory PRs when `main` moves would remove this churn.
 - **Merging needs a person's approval** on top of the reviewer bot's: `factory:approved` = reviewer bot approved, your turn to review, approve and merge.
 - **PR #2** (ticket #1, from the old orchestrated model) is still open: merge or close it. It now also carries the check comments and three test runs.
