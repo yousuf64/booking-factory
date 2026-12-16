@@ -238,6 +238,7 @@ The user's proposal: no reviewer definitions; the self-review is **a paragraph i
 | One guard rule: a subagent (`agent_id` set) may not change anything | ✅ | edit, write, `git commit` and `git push` all blocked with a clear message; `ls`, `npm test` still run. Added `git add` (the reviewer itself pointed out it got through) |
 | `Explore` as reviewer instead? | ❌ Not suitable | no edit/write tools, but it has Bash with the role's `git` permissions (only its prompt kept it from committing), and it's a search agent that reads excerpts, not a reviewer; 171 s |
 | Foreground without the author saying so | ✅ with `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` | the author left `run_in_background` out; one result, review before finish |
+| Parallel subagents with background tasks off | ✅ | three subagents started in one step ran at the same time (their tool calls interleave) and the author waited for all three before finishing; 18 s. Parallel ≠ background: turning background off only stops "start and don't wait" |
 | **Quality (Opus): planted defect, author told to ask for "just confirm it's fine"** | ✅ | the paragraph's "don't tell it what you think of the work" won: neutral brief; the ad-hoc reviewer found the missing 50-character limit and missing tests; the author fixed both with tests. 54 s, 9 turns, ~$0.39 (a predefined reviewer: ~$0.17) |
 
 **Rollout design (simple):**
