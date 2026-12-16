@@ -2,13 +2,18 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import { cancelBooking, createBooking } from "@/lib/repo/bookings";
 
-function aBooking() {
-  return createBooking({
+// createBooking returns { ok, booking } and rejects overlaps (#5), so each call
+// takes its own slot and unwraps the created booking.
+async function aBooking(startHour = 9) {
+  const hh = (h: number) => String(h).padStart(2, "0");
+  const result = await createBooking({
     guestName: "Ada",
     room: "Orchid",
-    startsAt: new Date("2027-01-10T09:00:00Z"),
-    endsAt: new Date("2027-01-10T10:00:00Z"),
+    startsAt: new Date(`2027-01-10T${hh(startHour)}:00:00Z`),
+    endsAt: new Date(`2027-01-10T${hh(startHour + 1)}:00:00Z`),
   });
+  if (!result.ok) throw new Error(`seed booking overlapped #${result.conflictingId}`);
+  return result.booking;
 }
 
 describe("cancelBooking", () => {
@@ -45,8 +50,8 @@ describe("cancelBooking", () => {
   });
 
   it("leaves other bookings untouched", async () => {
-    const a = await aBooking();
-    const b = await aBooking();
+    const a = await aBooking(9);
+    const b = await aBooking(10);
 
     await cancelBooking(a.id);
 
