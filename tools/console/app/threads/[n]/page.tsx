@@ -103,7 +103,7 @@ export default function ThreadPage() {
             </Link>
           )}
         </div>
-        <h1 className="display caps" style={{ margin: "12px 0 0", fontSize: 36, lineHeight: 1.1 }}>{ticket.title}</h1>
+        <h1 className="display title-caps" style={{ margin: "12px 0 0", fontSize: 36, lineHeight: 1.1 }}>{ticket.title}</h1>
       </div>
 
       {turn && (

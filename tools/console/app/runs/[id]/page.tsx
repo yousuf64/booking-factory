@@ -40,7 +40,7 @@ export default function RunPage() {
 
       <section className="card" style={{ overflow: "hidden" }}>
         <div style={{ padding: "16px 22px", background: ROLE_COLORS[run.role] ?? "var(--grey)", borderBottom: "var(--bw) solid var(--line)", display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", justifyContent: "space-between" }}>
-          <h1 className="display caps" style={{ margin: 0, fontSize: 28 }}>
+          <h1 className="display title-caps" style={{ margin: 0, fontSize: 28 }}>
             {run.role} · #{run.thread} · round {run.round}{run.ciFix ? " · CI fix" : ""}
           </h1>
           <OutcomeChip run={run} />

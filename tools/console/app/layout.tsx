@@ -15,9 +15,10 @@ export const metadata: Metadata = {
   description: "Read-only view of the agentic software factory",
 };
 
-// Visual theme: "calm" (default) or "brutal" (the original neo-brutalist look).
-// Set FACTORY_THEME=brutal in tools/console/.env.local and rebuild to switch back.
-const theme = process.env.FACTORY_THEME === "brutal" ? "brutal" : "calm";
+// Visual theme: "toned" (default, neo-brutalism with the volume down), "brutal" (full strength)
+// or "calm" (conventional). Set FACTORY_THEME in tools/console/.env.local and rebuild.
+const THEMES = ["toned", "brutal", "calm"] as const;
+const theme = THEMES.find((t) => t === process.env.FACTORY_THEME) ?? "toned";
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
