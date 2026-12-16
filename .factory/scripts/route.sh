@@ -168,7 +168,22 @@ case "$GITHUB_EVENT_NAME" in
     case "$BODY" in
       "/code"|"/code "*|/code$'\n'*|/code$'\r'*) CMD=code ;;
       "/review"|"/review "*|/review$'\n'*|/review$'\r'*) CMD=review ;;
-      *) skip none "no factory command" ;;
+      *)
+        # Something that looks like a slash command but isn't one: say so on factory tickets,
+        # so a typo (e.g. /coder) doesn't fail silently.
+        WORD=$(printf '%s' "$BODY" | head -n 1 | grep -oE '^/[A-Za-z][A-Za-z0-9_-]*' || true)
+        [ -n "$WORD" ] || skip none "no factory command"
+        N=$(ev .issue.number)
+        if [ -n "$(ev '.issue.pull_request // empty')" ]; then
+          [ "$(gh pr view "$N" --repo "$REPO" --json isCrossRepository --jq .isCrossRepository)" = false ] || skip fork "command on a PR from another repository"
+          THREAD=$(thread_of_branch "$(gh pr view "$N" --repo "$REPO" --json headRefName --jq .headRefName)" || true)
+        elif ev '[.issue.labels[].name] | any(startswith("factory:"))' | grep -q true; then
+          THREAD=$N
+        fi
+        [ -n "$THREAD" ] || skip none "unknown command $WORD outside a factory ticket"
+        out reply unknown_command "$WORD isn't a factory command" thread="$THREAD" comment_on="$N" \
+          comment="\`$WORD\` isn't a factory command, so nothing was started. The commands are \`/code <instruction>\` and \`/review\`."
+        exit 0 ;;
     esac
     N=$(ev .issue.number); PR=""
     if [ -n "$(ev '.issue.pull_request // empty')" ]; then
