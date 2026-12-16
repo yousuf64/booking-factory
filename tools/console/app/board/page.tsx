@@ -10,7 +10,7 @@ function Card({ t, all }: { t: Ticket; all: Ticket[] }) {
   const kids = (t.children ?? []).map((c) => all.find((x) => x.number === c)).filter(Boolean) as Ticket[];
   const merged = kids.filter((k) => k.state === "closed").length;
   return (
-    <Link href={`/threads/${t.number}`} className="card" style={{ boxShadow: "4px 4px 0 var(--ink)", padding: 12, textDecoration: "none", display: "flex", flexDirection: "column", gap: 6 }}>
+    <Link href={`/threads/${t.number}`} className="card" style={{ boxShadow: "var(--shadow-sm)", padding: 12, textDecoration: "none", display: "flex", flexDirection: "column", gap: 6 }}>
       <span className="mono" style={{ fontSize: 12, fontWeight: 700 }}>
         #{t.number}{t.pr ? ` · PR #${t.pr.number}` : ""}{t.brief ? ` · brief #${t.brief}` : ""}
       </span>
@@ -40,10 +40,10 @@ function Lane({ stages, tickets, all }: { stages: { stage: Stage; label: string;
       {stages.map((s) => {
         const inStage = tickets.filter((t) => t.stage === s.stage);
         return (
-          <div key={s.stage} style={{ flex: "0 0 240px", background: inStage.length ? stageColor(s.stage) : "var(--white)", border: "3px solid var(--ink)", padding: 12, display: "flex", flexDirection: "column", gap: 12 }}>
+          <div key={s.stage} style={{ flex: "0 0 240px", background: inStage.length ? stageColor(s.stage) : "var(--white)", border: "var(--bw) solid var(--line)", borderRadius: "var(--radius-sm)", padding: 12, display: "flex", flexDirection: "column", gap: 12 }}>
             <div className="display" style={{ display: "flex", justifyContent: "space-between", fontSize: 15 }}>
-              <span>{s.needsPerson ? "● " : ""}{s.label.toUpperCase()}</span>
-              <span style={{ background: "var(--white)", border: "2px solid var(--ink)", padding: "0 8px", fontSize: 14 }}>{inStage.length}</span>
+              <span className="caps">{s.needsPerson ? "● " : ""}{s.label}</span>
+              <span style={{ background: "var(--white)", border: "var(--bw-sm) solid var(--line-strong)", borderRadius: "var(--radius-sm)", padding: "0 8px", fontSize: 14 }}>{inStage.length}</span>
             </div>
             {inStage.map((t) => <Card key={t.number} t={t} all={all} />)}
           </div>

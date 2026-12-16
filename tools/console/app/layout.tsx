@@ -15,9 +15,13 @@ export const metadata: Metadata = {
   description: "Read-only view of the agentic software factory",
 };
 
+// Visual theme: "calm" (default) or "brutal" (the original neo-brutalist look).
+// Set FACTORY_THEME=brutal in tools/console/.env.local and rebuild to switch back.
+const theme = process.env.FACTORY_THEME === "brutal" ? "brutal" : "calm";
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${archivo.variable} ${grotesk.variable} ${mono.variable}`}>
+    <html lang="en" data-theme={theme} className={`${archivo.variable} ${grotesk.variable} ${mono.variable}`}>
       <body>
         <RefreshProvider>
           <header className="header">

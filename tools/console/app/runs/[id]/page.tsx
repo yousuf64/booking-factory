@@ -39,9 +39,9 @@ export default function RunPage() {
       </div>
 
       <section className="card" style={{ overflow: "hidden" }}>
-        <div style={{ padding: "16px 22px", background: ROLE_COLORS[run.role] ?? "var(--grey)", borderBottom: "3px solid var(--ink)", display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", justifyContent: "space-between" }}>
-          <h1 className="display" style={{ margin: 0, fontSize: 28 }}>
-            {run.role.toUpperCase()} · #{run.thread} · ROUND {run.round}{run.ciFix ? " · CI FIX" : ""}
+        <div style={{ padding: "16px 22px", background: ROLE_COLORS[run.role] ?? "var(--grey)", borderBottom: "var(--bw) solid var(--line)", display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", justifyContent: "space-between" }}>
+          <h1 className="display caps" style={{ margin: 0, fontSize: 28 }}>
+            {run.role} · #{run.thread} · round {run.round}{run.ciFix ? " · CI fix" : ""}
           </h1>
           <OutcomeChip run={run} />
         </div>
@@ -65,7 +65,7 @@ export default function RunPage() {
 
       <div className="row">
         <div className="grow" style={{ display: "flex", flexDirection: "column", gap: 28 }}>
-          <section className="card card-pad" style={{ background: "var(--ink)", color: "var(--white)", boxShadow: "6px 6px 0 var(--grey-dark)" }}>
+          <section className="card card-pad" style={{ background: "var(--ink)", color: "var(--white)", boxShadow: "var(--shadow)" }}>
             <h2 className="section-title" style={{ color: "var(--white)", fontSize: 20 }}>Why this ran</h2>
             {decision ? (
               <div style={{ display: "grid", gridTemplateColumns: "90px 1fr", gap: "6px 12px", fontSize: 14 }}>
@@ -104,9 +104,9 @@ export default function RunPage() {
               <div className="empty">No trace for this run.</div>
             ) : (
               <>
-                <ol style={{ margin: 0, padding: 0, listStyle: "none", border: "3px solid var(--ink)" }}>
+                <ol style={{ margin: 0, padding: 0, listStyle: "none", border: "var(--bw) solid var(--line)", borderRadius: "var(--radius-sm)" }}>
                   {traceSteps.map((s) => (
-                    <li key={s.n} style={{ display: "grid", gridTemplateColumns: "36px 110px 1fr", gap: 8, padding: "7px 10px", borderBottom: "2px solid var(--ink)", background: s.isError ? "var(--pink-soft)" : "var(--white)", fontSize: 13 }}>
+                    <li key={s.n} style={{ display: "grid", gridTemplateColumns: "36px 110px 1fr", gap: 8, padding: "7px 10px", borderBottom: "var(--bw-sm) solid var(--line)", background: s.isError ? "var(--pink-soft)" : "var(--white)", fontSize: 13 }}>
                       <span className="mono" style={{ fontWeight: 700 }}>{s.n}</span>
                       <strong>{s.tool}{s.isError ? " ✗" : ""}</strong>
                       <span className="mono" style={{ fontSize: 12, overflowWrap: "anywhere" }}>{s.summary}</span>

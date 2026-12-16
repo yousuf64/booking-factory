@@ -1,4 +1,6 @@
-/* Factory console: neo-brutalist, from the design canvas.
+/* Factory console. Two themes on one set of tokens: "calm" (default: quiet, professional, the
+   factory mark as the one brand touch) and "brutal" (the original neo-brutalist look).
+   Switch with FACTORY_THEME=brutal (tools/console/.env.local) and rebuild.
    Colour has a job: yellow = your turn, pink = stopped (a person decides), blue = an agent is
    working, green = done or good. Everything else is neutral, so those signals stand out. */
 :root {
@@ -23,6 +25,37 @@
   --font-display: var(--font-archivo), "Arial Black", sans-serif;
   --font-body: var(--font-grotesk), system-ui, sans-serif;
   --font-mono: var(--font-mono-face), ui-monospace, monospace;
+
+  /* Theme tokens: calm */
+  --bw: 1px;                     /* border width (cards, tables, columns) */
+  --bw-sm: 1px;                  /* small borders (chips, counters) */
+  --line: #d6d4cd;               /* border colour */
+  --line-strong: #a9a69d;        /* chips and controls */
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 2px 8px rgba(0, 0, 0, 0.04);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.08);
+  --radius: 8px;
+  --radius-sm: 5px;
+  --caps: none;                  /* titles and labels: sentence case */
+  --title-font: var(--font-body);
+  --title-weight: 700;
+  --header-bg: var(--white);
+  --header-fg: var(--ink);
+}
+
+[data-theme="brutal"] {
+  --bw: 3px;
+  --bw-sm: 2px;
+  --line: var(--ink);
+  --line-strong: var(--ink);
+  --shadow: 6px 6px 0 var(--ink);
+  --shadow-sm: 4px 4px 0 var(--ink);
+  --radius: 0;
+  --radius-sm: 0;
+  --caps: uppercase;
+  --title-font: var(--font-display);
+  --title-weight: 400;
+  --header-bg: var(--ink);
+  --header-fg: var(--white);
 }
 
 * { box-sizing: border-box; }
@@ -32,47 +65,52 @@ button { font: inherit; color: var(--ink); }
 
 .wrap { max-width: 1360px; margin: 0 auto; padding: 0 32px; }
 .mono { font-family: var(--font-mono); }
-.display { font-family: var(--font-display); letter-spacing: -0.01em; }
+.display { font-family: var(--title-font); font-weight: var(--title-weight); letter-spacing: -0.01em; }
+.caps { text-transform: var(--caps); }
 .muted { color: #333; }
 
-.header { background: var(--ink); color: var(--white); border-bottom: 3px solid var(--ink); }
-.header .btn, .header .select { box-shadow: 4px 4px 0 var(--grey-dark); }
+.header { background: var(--header-bg); color: var(--header-fg); border-bottom: var(--bw) solid var(--line); }
 .header .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; padding-top: 14px; padding-bottom: 14px; }
-.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--white); }
-.brand-mark { width: 40px; height: 40px; background: var(--yellow); border: 2px solid var(--white); display: grid; place-items: center; color: var(--ink); }
+.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: inherit; }
+.brand-mark { width: 40px; height: 40px; background: var(--yellow); border: var(--bw-sm) solid var(--ink); border-radius: var(--radius-sm); display: grid; place-items: center; color: var(--ink); }
 .brand-name { font-family: var(--font-display); font-size: 26px; }
 .spacer { flex: 1 1 auto; }
 
-.card { background: var(--white); border: 3px solid var(--ink); box-shadow: 6px 6px 0 var(--ink); }
+.card { background: var(--white); border: var(--bw) solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
 .card-pad { padding: 20px 22px; }
-.section-title { margin: 0 0 14px; font-family: var(--font-display); font-size: 24px; text-transform: uppercase; }
+.section-title { margin: 0 0 14px; font-family: var(--title-font); font-weight: var(--title-weight); font-size: 22px; text-transform: var(--caps); }
 
-.btn { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 3px solid var(--ink); background: var(--white); box-shadow: 4px 4px 0 var(--ink); font-weight: 700; font-size: 14px; text-decoration: none; cursor: pointer; }
-.btn:hover { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--ink); }
+.btn { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border: var(--bw) solid var(--line-strong); border-radius: var(--radius-sm); background: var(--white); box-shadow: var(--shadow-sm); font-weight: 700; font-size: 14px; text-decoration: none; cursor: pointer; }
+.btn:hover { background: #f6f5f1; }
 .btn:disabled { opacity: 0.5; cursor: default; transform: none; }
-.select { min-height: 44px; padding: 0 10px; border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); background: var(--white); font-family: var(--font-mono); font-weight: 700; font-size: 13px; }
+.select { min-height: 40px; padding: 0 10px; border: var(--bw) solid var(--line-strong); border-radius: var(--radius-sm); box-shadow: var(--shadow-sm); background: var(--white); font-family: var(--font-mono); font-weight: 700; font-size: 13px; }
 
-.chip { color: var(--ink); display: inline-block; font-family: var(--font-mono); font-size: 11px; font-weight: 700; border: 2px solid var(--ink); padding: 2px 7px; white-space: nowrap; text-transform: uppercase; letter-spacing: 0.02em; }
+.chip { color: var(--ink); display: inline-block; font-family: var(--font-mono); font-size: 11px; font-weight: 700; border: var(--bw-sm) solid var(--line-strong); border-radius: var(--radius-sm); padding: 2px 7px; white-space: nowrap; text-transform: var(--caps); letter-spacing: 0.02em; }
 
-.tabs { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 24px; }
-.tab { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border: 3px solid var(--ink); background: var(--white); font-weight: 700; font-size: 15px; text-decoration: none; }
-.tab[aria-current="page"] { background: var(--ink); color: var(--white); box-shadow: 4px 4px 0 var(--grey-dark); }
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 24px; }
+.tab { display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border: var(--bw) solid var(--line-strong); border-radius: var(--radius-sm); background: var(--white); font-weight: 700; font-size: 15px; text-decoration: none; }
+.tab[aria-current="page"] { background: var(--ink); color: var(--white); border-color: var(--ink); }
 
 .page { padding: 28px 0 56px; display: flex; flex-direction: column; gap: 28px; }
 .row { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
 .grow { flex: 999 1 560px; min-width: 0; }
 .side { flex: 1 1 360px; min-width: 0; }
 
-.table-box { overflow-x: auto; border: 3px solid var(--ink); }
+.table-box { overflow-x: auto; border: var(--bw) solid var(--line); border-radius: var(--radius-sm); }
 .t { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
-.t th, .t td { padding: 9px 10px; border-bottom: 2px solid var(--ink); text-align: left; vertical-align: middle; }
+.t th, .t td { padding: 9px 10px; border-bottom: var(--bw-sm) solid var(--line); text-align: left; vertical-align: middle; }
 .t thead th { font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; background: var(--grey); }
 .t tbody tr:last-child td { border-bottom: none; }
 
-.empty { padding: 18px; border: 3px dashed var(--ink); background: var(--white); font-weight: 500; }
-.error { padding: 14px 16px; border: 3px solid var(--ink); background: var(--pink-soft); font-weight: 700; }
-.bar { height: 12px; border: 2px solid var(--ink); background: var(--white); }
+.empty { padding: 18px; border: var(--bw) dashed var(--line-strong); border-radius: var(--radius-sm); background: var(--white); font-weight: 500; }
+.error { padding: 14px 16px; border: var(--bw) solid var(--ink); border-radius: var(--radius-sm); background: var(--pink-soft); font-weight: 700; }
+.bar { height: 12px; border: var(--bw-sm) solid var(--line); background: var(--white); }
 .bar > div { height: 100%; }
+
+/* Brutal extras: hard shadows on controls and the press effect */
+[data-theme="brutal"] .header .btn, [data-theme="brutal"] .header .select { box-shadow: 4px 4px 0 var(--grey-dark); }
+[data-theme="brutal"] .btn:hover { background: var(--white); transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--ink); }
+[data-theme="brutal"] .tab[aria-current="page"] { box-shadow: 4px 4px 0 var(--grey-dark); }
 
 @media (max-width: 720px) {
   .wrap { padding: 0 16px; }
