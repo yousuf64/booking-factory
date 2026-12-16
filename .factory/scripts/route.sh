@@ -28,7 +28,20 @@ skip() { out skip "$1" "$2" "thread=${THREAD:-}"; exit 0; }
 
 is_person() { [ "$1" != "Bot" ]; }
 
-pr_for_branch() { gh pr list --repo "$REPO" --head "$1" --state open --json number,headRefOid --jq '.[0] // empty'; }
+# M1: only people who can write to the repo may drive agents (on a public repo anyone can
+# review, comment or open issues). Read/triage collaborators are not enough.
+can_write() {
+  local p
+  p=$(gh api "repos/$REPO/collaborators/$1/permission" --jq .permission 2>/dev/null || echo none)
+  case "$p" in admin|maintain|write) return 0 ;; *) return 1 ;; esac
+}
+
+# H4: only PRs whose head branch lives in this repository count. A fork can name its branch
+# factory/<n> too, and only people with write access can push to branches here.
+pr_for_branch() {
+  gh pr list --repo "$REPO" --head "$1" --state open --json number,headRefOid,isCrossRepository \
+    --jq '[.[] | select(.isCrossRepository | not)][0] // empty'
+}
 labels_of() { gh issue view "$1" --repo "$REPO" --json labels --jq '[.labels[].name] | join(",")'; }
 changes_requested() { # "changes requested" reviews by the reviewer bot (drives the round limit)
   gh api "repos/$REPO/pulls/$1/reviews?per_page=100" \
@@ -57,6 +70,7 @@ case "$GITHUB_EVENT_NAME" in
     [ "$(ev .action)" = labeled ] || skip none "not a label event"
     [ "$(ev .label.name)" = "factory:ready" ] || skip none "label is not factory:ready"
     is_person "$(ev .sender.type)" || skip none "factory:ready added by a bot"
+    can_write "$(ev .sender.login)" || skip no_permission "$(ev .sender.login) can't write to the repo"
     [ -z "$(ev '.issue.pull_request // empty')" ] || skip none "factory:ready on a PR, not an issue"
     THREAD=$(ev .issue.number)
     [ "$PAUSED" = true ] && skip paused "factory is paused"
@@ -72,6 +86,7 @@ case "$GITHUB_EVENT_NAME" in
     AUTHOR=$(ev '.workflow_run.head_commit.author.name // ""')
     THREAD=$(thread_of_branch "$BR" || true)
     [ -n "$THREAD" ] || skip none "CI on a non-factory branch ($BR)"
+    [ "$(ev '.workflow_run.head_repository.full_name // ""')" = "$REPO" ] || skip fork "CI on a branch from another repository"
     PR_JSON=$(pr_for_branch "$BR"); [ -n "$PR_JSON" ] || skip none "no open PR for $BR"
     PR=$(jq -r .number <<<"$PR_JSON"); HEAD=$(jq -r .headRefOid <<<"$PR_JSON")
     [ "$SHA" = "$HEAD" ] || skip stale "CI finished on $SHA but the PR head is now $HEAD"
@@ -108,6 +123,7 @@ case "$GITHUB_EVENT_NAME" in
   pull_request_review)
     BR=$(ev .pull_request.head.ref); THREAD=$(thread_of_branch "$BR" || true)
     [ -n "$THREAD" ] || skip none "review on a non-factory PR"
+    [ "$(ev '.pull_request.head.repo.full_name // ""')" = "$REPO" ] || skip fork "review on a PR from another repository"
     STATE=$(ev .review.state); SENDER=$(ev .sender.login); PR=$(ev .pull_request.number)
     [ "$PAUSED" = true ] && skip paused "factory is paused"
     if [ "$SENDER" = "$REVIEWER_BOT" ]; then
@@ -129,6 +145,7 @@ case "$GITHUB_EVENT_NAME" in
         *) skip none "reviewer review state '$STATE'" ;;
       esac
     elif is_person "$(ev .sender.type)"; then
+      can_write "$SENDER" || skip no_permission "$SENDER can't write to the repo"
       case "$STATE" in
         changes_requested)
           out dispatch person_changes "changes requested by $SENDER" \
@@ -146,10 +163,16 @@ case "$GITHUB_EVENT_NAME" in
     [ "$(ev .action)" = created ] || skip none "comment not created"
     is_person "$(ev .sender.type)" || skip none "comment by a bot"
     case "$(ev .comment.author_association)" in OWNER|MEMBER|COLLABORATOR) ;; *) skip none "not a collaborator" ;; esac
+    can_write "$(ev .sender.login)" || skip no_permission "$(ev .sender.login) can't write to the repo"
     BODY=$(ev .comment.body)
-    case "$BODY" in /code*) CMD=code ;; /review*) CMD=review ;; *) skip none "no factory command" ;; esac
+    case "$BODY" in
+      "/code"|"/code "*|/code$'\n'*|/code$'\r'*) CMD=code ;;
+      "/review"|"/review "*|/review$'\n'*|/review$'\r'*) CMD=review ;;
+      *) skip none "no factory command" ;;
+    esac
     N=$(ev .issue.number); PR=""
     if [ -n "$(ev '.issue.pull_request // empty')" ]; then
+      [ "$(gh pr view "$N" --repo "$REPO" --json isCrossRepository --jq .isCrossRepository)" = false ] || skip fork "command on a PR from another repository"
       BR=$(gh pr view "$N" --repo "$REPO" --json headRefName --jq .headRefName)
       THREAD=$(thread_of_branch "$BR" || true); PR=$N
       [ -n "$THREAD" ] || skip none "command on a non-factory PR"
