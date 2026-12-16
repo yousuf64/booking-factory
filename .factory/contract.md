@@ -103,17 +103,19 @@ Name `factory-route-<thread>-<run_id>` · `route.json`:
 Name `factory-run-<thread>-<role>-<run_id>` · `record.json`:
 
 ```json
-{ "v": 1, "thread": 12, "role": "coder", "round": 2, "run_id": "…", "trigger": "changes_requested",
+{ "v": 1, "thread": 12, "role": "coder", "round": 2, "round_max": 3, "run_id": "…", "trigger": "changes_requested",
   "route_run": "…", "bot": "…[bot]", "session": "resumed", "session_id": "…",
   "turns": 22, "duration_s": 460,
   "outcome": "ok", "failure": null, "reason": "",
-  "facts": { "head_before": "…", "head_after": "…", "review": { "id": 1, "state": "APPROVED", "commit_id": "…" } },
+  "facts": { "head_before": "…", "head_after": "…", "review": { "id": 1, "state": "APPROVED", "commit_id": "…" },
+             "comment_url": "… the role's latest comment on the issue in this run, or null" },
   "started_at": "…", "report": { "outcome": "pushed", "summary": "…" } }
 ```
 
+- `round_max`: the role's round limit (spec: `design.max_question_rounds`; others: `review.max_rounds`)
 - `outcome`: `ok` | `stopped` | `skipped` (stale commit or no PR)
 - `failure` (when stopped): `setup` | `blocked` | `no_push` | `no_pr` | `no_review` | `no_questions` | `guard_violation` | `max_turns` | `error`
-- `report`: the agent's structured output (coder, architect, planner: `outcome` pushed/no_change/blocked, `blocked_reason`, `summary`; spec: the same plus `questions`; reviewer: `blocking`, `summary`)
+- `report`: the agent's structured output (coder, architect, planner: `outcome` pushed/no_change/blocked, `blocked_reason`, `summary`; spec: the same plus outcome `questions` with a `questions` count; reviewer: `blocking`, `summary`)
 - A spec run that reports `questions` must have commented on the brief (else `no_questions`); it ends `ok` and the workflow adds `factory:needs-answers`.
 
 ## Trace (artifact)

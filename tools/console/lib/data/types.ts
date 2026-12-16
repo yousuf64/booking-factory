@@ -23,6 +23,8 @@ export interface RunRecord {
   thread: number;
   role: string;
   round: number;
+  /** The round limit for this role (spec: question rounds; others: review rounds). */
+  round_max?: number | null;
   run_id: string;
   trigger?: string;
   route_run?: string;
@@ -38,6 +40,8 @@ export interface RunRecord {
     head_before?: string;
     head_after?: string;
     review?: { id?: number; state?: string; commit_id?: string };
+    /** The role's latest comment on the issue during the run. */
+    comment_url?: string | null;
   };
   started_at?: string;
   report?: Record<string, unknown>;
@@ -118,6 +122,8 @@ export interface Ticket {
   brief?: number;
   /** For briefs: the tickets their merged plan created. */
   children?: number[];
+  /** For briefs waiting for answers: from the spec run that asked (its report and facts). */
+  questions?: { count?: number; round?: number; max?: number; url?: string };
   title: string;
   state: string;
   url: string;

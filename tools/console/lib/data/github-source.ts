@@ -215,10 +215,22 @@ export class GitHubSource implements FactorySource {
         const active = agentRuns.find((r) => r.thread === i.number && r.status !== "completed");
         const labels = i.labels.map((l) => l.name);
         const brief = labels.includes("factory:brief");
+        // The spec run that asked the open questions (runs are newest first).
+        const asked = brief && labels.includes("factory:needs-answers")
+          ? agentRuns.find((r) => r.thread === i.number && r.role === "spec" && r.record?.report?.outcome === "questions")?.record
+          : undefined;
         return {
           number: i.number,
           kind: brief ? ("brief" as const) : ("ticket" as const),
           brief: brief ? undefined : briefOfBody(i.body),
+          questions: asked
+            ? {
+                count: typeof asked.report?.questions === "number" ? asked.report.questions : undefined,
+                round: asked.round,
+                max: asked.round_max ?? undefined,
+                url: asked.facts?.comment_url ?? undefined,
+              }
+            : undefined,
           title: i.title,
           state: i.state,
           url: i.html_url,

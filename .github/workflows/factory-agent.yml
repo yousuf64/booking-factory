@@ -264,6 +264,10 @@ jobs:
             c=$(gh api "repos/$REPO/issues/$n/comments?since=$STARTED_AT&per_page=100" --jq "[.[] | select(.user.login==\"$BOT\")] | length")
             [ "${c:-0}" -gt 0 ] && COMMENTED=true
           done
+          # The role's latest comment on the issue in this run (e.g. the spec's questions), so
+          # the console can link straight to it.
+          COMMENT_URL=$(gh api "repos/$REPO/issues/$THREAD/comments?since=$STARTED_AT&per_page=100" \
+            --jq "[.[] | select(.user.login==\"$BOT\")] | last | .html_url // \"\"")
           FILES=""
           if [ -n "$HEAD" ] && [ "$HEAD" != "$HEAD_BEFORE" ]; then
             # Check what the branch would change in main (its PR diff), not "before vs after
@@ -272,7 +276,7 @@ jobs:
             FILES=$(gh api "repos/$REPO/compare/main...$HEAD" --jq '[.files[].filename] | join(" ")')
             gh api "repos/$REPO/compare/main...$HEAD" --jq '[.files[] | .patch // ""] | join("\n")' > "$RUNNER_TEMP/patch.txt"
           fi
-          { echo "pr=${PR:-0}"; echo "head=$HEAD"; echo "review=$REVIEW"; echo "commented=$COMMENTED"; echo "files=$FILES"; } >> "$GITHUB_OUTPUT"
+          { echo "pr=${PR:-0}"; echo "head=$HEAD"; echo "review=$REVIEW"; echo "commented=$COMMENTED"; echo "comment_url=$COMMENT_URL"; echo "files=$FILES"; } >> "$GITHUB_OUTPUT"
           echo "PR ${PR:-none} · head ${HEAD_BEFORE:-none} → ${HEAD:-none} · review $REVIEW · commented $COMMENTED"
           echo "files: ${FILES:-none}"
 
@@ -409,23 +413,27 @@ jobs:
           HEAD_BEFORE: ${{ steps.before.outputs.head }}
           HEAD_AFTER: ${{ steps.facts.outputs.head }}
           REVIEW: ${{ steps.facts.outputs.review }}
+          COMMENT_URL: ${{ steps.facts.outputs.comment_url }}
+          ROUND_MAX: ${{ steps.role.outputs.max_rounds }}
           BOT: ${{ steps.bot.outputs.login }}
         run: |
           mkdir -p out
           [ -n "$EXEC_FILE" ] && [ -f "$EXEC_FILE" ] && cp "$EXEC_FILE" out/trace.json
           S="${STRUCT:-}"; [ -z "$S" ] && S='{}'
           R="${REVIEW:-}"; [ -z "$R" ] && R='{}'
-          jq -n --argjson thread "$THREAD" --arg role "$ROLE" --argjson round "$ROUND" --arg run_id "$GITHUB_RUN_ID" \
+          jq -n --argjson thread "$THREAD" --arg role "$ROLE" --argjson round "$ROUND" --arg round_max "$ROUND_MAX" --arg run_id "$GITHUB_RUN_ID" \
                 --arg trigger "$TRIGGER" --arg route_run "$ROUTE_RUN" --arg bot "$BOT" \
                 --arg session "${SESSION:-none}" --arg session_id "$SID" \
                 --argjson turns "${TURNS:-0}" --argjson duration_s "${DURATION:-0}" \
                 --arg outcome "${OUTCOME:-stopped}" --arg failure "$FAILURE" --arg reason "$REASON" \
-                --arg head_before "$HEAD_BEFORE" --arg head_after "$HEAD_AFTER" --argjson review "$R" \
+                --arg head_before "$HEAD_BEFORE" --arg head_after "$HEAD_AFTER" --argjson review "$R" --arg comment_url "$COMMENT_URL" \
                 --arg started_at "$STARTED_AT" --argjson report "$S" \
-                '{v:1, thread:$thread, role:$role, round:$round, run_id:$run_id, trigger:$trigger, route_run:$route_run,
+                '{v:1, thread:$thread, role:$role, round:$round,
+                  round_max:(if $round_max == "" then null else ($round_max | tonumber) end), run_id:$run_id, trigger:$trigger, route_run:$route_run,
                   bot:$bot, session:$session, session_id:$session_id, turns:$turns, duration_s:$duration_s,
                   outcome:$outcome, failure:(if $failure == "" then null else $failure end), reason:$reason,
-                  facts:{head_before:$head_before, head_after:$head_after, review:$review},
+                  facts:{head_before:$head_before, head_after:$head_after, review:$review,
+                         comment_url:(if $comment_url == "" then null else $comment_url end)},
                   started_at:$started_at, report:$report}' > out/record.json
           cat out/record.json
           {

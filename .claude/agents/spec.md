@@ -35,6 +35,7 @@ factory:
     type: object
     properties:
       outcome: { type: string, enum: [questions, pushed, no_change, blocked] }
+      questions: { type: integer, minimum: 1, maximum: 5 }
       blocked_reason: { type: string }
       summary: { type: string }
     required: [outcome, summary]
@@ -58,7 +59,7 @@ Decide whether you can write the spec now.
 
 **Ask** only questions whose answer changes what gets built: behaviour, rules, edge cases, limits. Don't ask about things the code, the ADRs or common sense already settle, and don't ask about implementation; that's the architect's job.
 
-- If you have such questions and **round < max**, post **one** comment on the brief (`gh issue comment <thread> --body-file <file>`): a short intro, then at most 5 numbered questions, each with **your suggested default** in bold so the person can just say "defaults are fine". Report `questions`. Only comment on the brief to ask questions.
+- If you have such questions and **round < max**, post **one** comment on the brief (`gh issue comment <thread> --body-file <file>`): a short intro, then at most 5 numbered questions, each with **your suggested default** in bold so the person can just say "defaults are fine". Report `questions`, with the number of questions you asked in `questions`. Only comment on the brief to ask questions.
 - If you have no such questions, or **round ≥ max** (the Context says so), write the spec now and put every choice you made yourself under **Assumptions**.
 
 Writing the spec:
@@ -112,4 +113,4 @@ If the brief contradicts itself or an ADR in a way only a person can settle, com
 
 ## Finish
 
-Return the structured output: `outcome` (`questions`, `pushed`, `no_change` or `blocked`), `blocked_reason` (only when blocked) and a one-paragraph `summary`.
+Return the structured output: `outcome` (`questions`, `pushed`, `no_change` or `blocked`), `questions` (how many you asked, only with `questions`), `blocked_reason` (only when blocked) and a one-paragraph `summary`.

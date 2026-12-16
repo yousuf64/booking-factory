@@ -106,7 +106,10 @@ export function yourTurn(t: Ticket): YourTurn | null {
   const pr = t.pr?.state === "open" ? t.pr : undefined;
   if (isBrief(t)) {
     if (has("factory:needs-answers")) {
-      return { kind: "answer", text: "The spec writer asked questions. Reply on the brief; \"defaults are fine\" is enough.", action: "Answer ↗", href: t.url };
+      const q = t.questions;
+      const what = q?.count ? `${q.count} question${q.count === 1 ? "" : "s"}` : "questions";
+      const round = q?.round ? ` (round ${q.round}${q.max ? ` of ${q.max}` : ""})` : "";
+      return { kind: "answer", text: `The spec writer asked ${what}${round}. Reply on the brief.`, action: "Answer ↗", href: q?.url ?? t.url };
     }
     if (pr && t.stage === "plan" && has("factory:approved")) {
       return { kind: "merge", text: `Plan approved. Merge PR #${pr.number} to create the tickets.`, action: "Open PR ↗", href: pr.url };
