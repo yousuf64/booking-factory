@@ -166,7 +166,9 @@ case "$GITHUB_EVENT_NAME" in
           HEAD=$(ev .pull_request.head.sha)
           [ "$(ev .review.commit_id)" = "$HEAD" ] || skip stale "approval is not on the PR head"
           if [ "$STAGE" = planner ]; then
-            skip plan_approved "plan approved; merging the design PR creates the tickets"
+            out label plan_approved "plan approved by $SENDER; merging the design PR creates the tickets" \
+              thread="$THREAD" add="factory:approved" remove="factory:needs-approval"
+            exit 0
           fi
           # The stage's agent must have pushed its work since the person's previous approval
           # (or since main, for the first one). Otherwise an early click would skip a stage.
@@ -185,11 +187,11 @@ case "$GITHUB_EVENT_NAME" in
           NEXT=$(next_stage "$STAGE")
           out dispatch design_approved "$STAGE approved by $SENDER" \
             thread="$THREAD" role="$NEXT" round=1 trigger=approved \
-            add="factory:stage/$NEXT" remove="factory:stage/$STAGE,factory:needs-human" ;;
+            add="factory:stage/$NEXT" remove="factory:stage/$STAGE,factory:needs-human,factory:needs-approval" ;;
         changes_requested)
           out dispatch design_changes "changes to the $STAGE requested by $SENDER" \
             thread="$THREAD" role="$STAGE" round="$(round_of "$PR")" trigger=human_review note="$(ev '.review.body // ""')" \
-            remove="factory:needs-human" ;;
+            remove="factory:needs-human,factory:needs-approval,factory:approved" ;;
         *) skip none "review by $SENDER ($STATE) needs no agent" ;;
       esac
       exit 0
@@ -251,8 +253,11 @@ case "$GITHUB_EVENT_NAME" in
       # A reply on a brief while the spec is being written answers the spec's questions.
       [ -z "$IS_PR" ] || skip none "comment on a design PR (use a review to approve or request changes)"
       THREAD=$BRIEF
-      has_label "$ISSUE_LABELS" factory:stage/spec || skip none "brief is past the spec stage"
+      PAST="**Factory** · this brief is past the questions, so nothing was started. To change the spec, the architecture or the plan, use **Request changes** on the design PR with what you want changed."
+      has_label "$ISSUE_LABELS" factory:planned && skip none "brief already planned"
+      has_label "$ISSUE_LABELS" factory:stage/spec || { out reply brief_past_spec "comment on a brief past the spec stage" thread="$THREAD" comment_on="$N" comment="$PAST"; exit 0; }
       [ "$PAUSED" = true ] && skip paused "factory is paused"
+      [ -z "$(pr_for_branch "factory/brief-$THREAD")" ] || { out reply brief_past_spec "comment on a brief whose spec is on the design PR" thread="$THREAD" comment_on="$N" comment="$PAST"; exit 0; }
       ASKED=$(questions_asked "$THREAD")
       [ "$ASKED" -gt 0 ] || skip none "the spec hasn't asked anything yet"
       out dispatch brief_answer "answer on brief by $(ev .sender.login)" \

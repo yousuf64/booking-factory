@@ -383,6 +383,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh issue edit "$THREAD" --repo "$REPO" --add-label factory:needs-answers
 
+      # A design role finished its part (or answered a review without changes): the design
+      # PR now waits for the person's review. The router removes the label on their review.
+      - name: Waiting for approval
+        if: >-
+          always() && steps.outcome.outputs.outcome == 'ok'
+          && contains(fromJSON('["spec","architect","planner"]'), env.ROLE)
+          && contains(fromJSON('["pushed","no_change"]'), steps.outcome.outputs.claim)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh issue edit "$THREAD" --repo "$REPO" --add-label factory:needs-approval
+
       - name: Run record
         if: always()
         env:

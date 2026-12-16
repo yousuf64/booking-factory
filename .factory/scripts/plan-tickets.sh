@@ -79,7 +79,7 @@ gh issue comment "$N" --repo "$REPO" --body "**Factory** · the plan was merged,
 $LIST
 
 Mark each one \`factory:ready\` when you want the coder to start; respect the *Depends on* lines."
-for l in factory:stage/spec factory:stage/architect factory:stage/planner factory:needs-answers factory:needs-human; do
+for l in factory:stage/spec factory:stage/architect factory:stage/planner factory:needs-answers factory:needs-approval factory:approved factory:needs-human; do
   gh issue edit "$N" --repo "$REPO" --remove-label "$l" >/dev/null 2>&1 || true
 done
 gh issue edit "$N" --repo "$REPO" --add-label factory:planned >/dev/null
