@@ -10,7 +10,9 @@ function input(room: string, start: string, end: string, guestName = "Ada") {
 
 describe("bookings repository", () => {
   beforeEach(async () => {
+    // Booking before Series (foreign key).
     await db.booking.deleteMany();
+    await db.series.deleteMany();
   });
 
   it("lists bookings ordered by start time", async () => {
@@ -20,6 +22,28 @@ describe("bookings repository", () => {
     const bookings = await listBookings();
     expect(bookings.map((b) => b.guestName)).toEqual(["Early", "Late"]);
     expect(bookings[0]?.status).toBe("confirmed");
+  });
+
+  // ADR-004: single bookings have seriesId null.
+  it("creates single bookings with seriesId null", async () => {
+    const result = await createBooking(input("Orchid", "09:00", "10:00"));
+    if (!result.ok) throw new Error("booking should succeed");
+    expect(result.booking.seriesId).toBeNull();
+  });
+
+  // R9: occurrences are ordinary bookings, so listBookings returns them with their seriesId.
+  it("lists bookings with their seriesId", async () => {
+    await createBooking(input("Orchid", "09:00", "10:00", "Single"));
+    const series = await db.series.create({
+      data: { guestName: "Ada", room: "Orchid", timeZone: "UTC", frequency: "weekly", count: 1 },
+    });
+    await db.booking.create({ data: { ...input("Orchid", "11:00", "12:00", "Occurrence"), seriesId: series.id } });
+
+    const bookings = await listBookings();
+    expect(bookings.map((b) => [b.guestName, b.seriesId])).toEqual([
+      ["Single", null],
+      ["Occurrence", series.id],
+    ]);
   });
 
   it("counts only confirmed bookings in the room that start after now", async () => {
@@ -83,6 +107,7 @@ describe("bookings repository", () => {
   it("lets exactly one of two simultaneous overlapping requests succeed", async () => {
     for (let i = 0; i < 20; i++) {
       await db.booking.deleteMany();
+      await db.series.deleteMany();
 
       const results = await Promise.all([
         createBooking(input("Orchid", "09:00", "10:00", "A")),

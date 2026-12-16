@@ -18,7 +18,9 @@ async function aBooking(startHour = 9) {
 
 describe("cancelBooking", () => {
   beforeEach(async () => {
+    // Booking before Series (foreign key).
     await db.booking.deleteMany();
+    await db.series.deleteMany();
   });
 
   it("cancels a confirmed booking and returns it", async () => {
