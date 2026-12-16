@@ -2,7 +2,7 @@
 
 The state of the agentic software factory POC: what's built, what's decided, what's been proven, and what's next. **Update this file at the end of each piece of work.**
 
-_Last updated: 2026-12-16 (two ways in complete: fewest tickets, one-ticket briefs, done labels on merge)_
+_Last updated: 2026-12-16 (review round 2 noted: 51 findings, 9 security fixes first)_
 
 ## In one paragraph
 
@@ -43,6 +43,7 @@ A ticket labeled `factory:ready` is implemented by a **coder** agent, checked by
 | 4c | Delivery: approach B for 2+ tickets; one-ticket briefs straight to `main`; fewest-tickets planner; done labels on merge | ✅ Approach B live on #9 (6 tickets → feature PR #25, final pass approved). Fewest-tickets rule and one-ticket brief closure added 2026-12-16 (39 router cases + 30 regressions); first live one-ticket brief still to come |
 | 4d | Lights-out track: risk rules, gate modes (`human` → `review` → `notify` → `dark`), agent design review, reconciler, budget caps, notifications, audit view | ⬜ Planned, after 4b and 4c |
 | 4e | Console: agent conversations (transcript view, sessions, nested subagents, links from the timeline) | ⬜ Planned |
+| R2 | Review round 2: four parallel subagent reviews (router, runner + guard, roles, console), 51 findings, the severe ones verified | 📝 Noted in [`factory-hardening.md`](factory-hardening.md#review-round-2-2026-12-16-four-parallel-subagent-reviews): 9 security fixes first (R2-1…R2-9), then stalls and wrong outcomes |
 
 ## Test matrix (slice 1, on real tickets)
 
@@ -326,6 +327,7 @@ Agents talk to each other and to people only through GitHub; the ticket and brie
 
 ## Next
 
+0. **Review round 2, "fix first" (R2-1…R2-9)** in [`factory-hardening.md`](factory-hardening.md): env scrubbing for agent shells, ticket-marker hijack, `feature/**` ruleset + CI check before merges, approval-at-head check, coder's `gh pr`/`git push` scope, `blocked_reason` into `$GITHUB_OUTPUT`, subagent guard as an allow-list, the web-flow shortcut, console fork PRs. Overlaps with hardening group 1.
 1. **Hardening group 1** (tool narrowing, reviewer isolation, guard as a required CI job, `needs-human` as a real stop), plus merge/close handling (M6) and the "update open PRs when `main` moves" rule. Required before #13–#18 go to the coder.
 2. **Self-review spike**, then self-review for the coder and planner (see *Plan after slice 2*).
 3. **Delivery for briefs:** planner "fewest tickets" rule; one-ticket briefs straight to `main` with a spec check; approach B for 2+ tickets. Brief #9 (6 tickets, #13–#18) is the first candidate, possibly re-planned with fewer tickets.
