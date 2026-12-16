@@ -2,7 +2,7 @@
 
 The state of the agentic software factory POC: what's built, what's decided, what's been proven, and what's next. **Update this file at the end of each piece of work.**
 
-_Last updated: 2026-12-16 (brief #9: plan on PR #12, waiting for your review and merge)_
+_Last updated: 2026-12-16 (slice 2 done end to end: brief #9 → 6 planned tickets, #13–#18)_
 
 ## In one paragraph
 
@@ -36,7 +36,7 @@ A ticket labeled `factory:ready` is implemented by a **coder** agent, checked by
 | H | Hardening groups 1–3 | ⏸ Parked; **group 1 is required before running more tickets**. M1 + H4 done early (needed for a public repo) |
 | P | Make the repo public → free branch protection | ✅ Public; fork PR workflows need approval; `main` protected |
 | 3 | First three tickets shipped: #3 cancel (PR #4), #5 create (PR #6), #7 count per room (PR #8) | ✅ Merged into `main` |
-| 2 | Slice 2: brief → spec agent (questions to a person) → architect (ADRs, human gate) → planner (tickets) | 🟡 Live: brief #9 in the spec stage, waiting for answers |
+| 2 | Slice 2: brief → spec agent (questions to a person) → architect (ADRs, human gate) → planner (tickets) | ✅ Brief #9 → spec, ADR-004..006, plan → tickets #13–#18 (`factory:planned`) |
 | 2c | Console: "your turn" (Needs you list, Board chips, page banner), Briefs lane, brief page with documents and its tickets | ✅ Checked live on #9 |
 
 ## Test matrix (slice 1, on real tickets)
@@ -79,7 +79,8 @@ How it works: a person labels an issue `factory:brief` → **spec** asks questio
 | Comment on a brief past the questions → reply | ✅ | #9 |
 | Early approval (stage hasn't pushed) → reply, nothing starts | ⬜ | |
 | Request changes on the design PR → same role revises | ⬜ | |
-| Merge → tickets created with dependencies | ⬜ | demo brief |
+| Plan approved → merged → tickets created with dependencies | ✅ | PR #12 merged → `factory-plan.yml` created #13–#18 in 20 s, *Depends on* lines correct (e.g. #16 → #13, #15); brief → `factory:planned` |
+| Design branch brought up to date by the designer bot | ✅ | #9 planner r2 merged `main` so the person's approval counted (last-push rule); first exposed a second guard-check bug, fixed in `17cb912` |
 | Planned tickets → coder → merged (needs hardening group 1 first) | ⬜ | |
 
 Demo brief: **"Let people book recurring meetings."**
@@ -118,6 +119,7 @@ Demo brief: **"Let people book recurring meetings."**
 ## Open items
 
 - **Merged tickets keep their factory labels** (#3, #5, #7 closed but still `factory:approved`): no merge/close handling yet (hardening M6). Set `factory:done` and clear stage labels on merge.
+- **Updating a PR's branch yourself blocks your own approval** (last-push approval rule): a bot must bring factory PRs up to date. Done by hand for #9 (planner r2); the "update open PRs when `main` moves" rule below should do it for all factory and design PRs.
 - **Every push to `main` makes open factory PRs out of date** (required by branch protection, which is right). Bringing them up to date is manual (*Update branch* or `/code merge main…`); a router rule that updates open factory PRs when `main` moves would remove this churn.
 - **Merging needs a person's approval** on top of the reviewer bot's: `factory:approved` = reviewer bot approved, your turn to review, approve and merge.
 - **PR #2** (ticket #1, from the old orchestrated model) is still open: merge or close it. It now also carries the check comments and three test runs.
@@ -127,7 +129,7 @@ Demo brief: **"Let people book recurring meetings."**
 
 ## Next
 
-1. **Slice 2 live run:** review and approve the plan on PR #12, then merge it to create the tickets.
+1. **Hardening group 1 before marking #13–#18 ready** (they go to the coder). Start with #13 and #14 (no dependencies, can run in parallel).
 2. Hardening group 1 (tool narrowing, reviewer isolation, guard as a required CI job, `needs-human` as a real stop), plus merge/close handling (M6) and the "update open PRs when `main` moves" rule.
 3. Remaining slice-1 matrix: reviewer-bot changes (write a ticket with a deliberate gap), CI-fix (when it happens). Round limit stays covered by the stubbed router tests.
 
