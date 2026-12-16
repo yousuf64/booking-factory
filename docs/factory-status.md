@@ -2,7 +2,7 @@
 
 The state of the agentic software factory POC: what's built, what's decided, what's been proven, and what's next. **Update this file at the end of each piece of work.**
 
-_Last updated: 2026-12-16 (slice 2 done end to end: brief #9 → 6 planned tickets, #13–#18)_
+_Last updated: 2026-12-16 (plan after slice 2: two ways in, delivery for briefs, self-review)_
 
 ## In one paragraph
 
@@ -38,6 +38,9 @@ A ticket labeled `factory:ready` is implemented by a **coder** agent, checked by
 | 3 | First three tickets shipped: #3 cancel (PR #4), #5 create (PR #6), #7 count per room (PR #8) | ✅ Merged into `main` |
 | 2 | Slice 2: brief → spec agent (questions to a person) → architect (ADRs, human gate) → planner (tickets) | ✅ Brief #9 → spec, ADR-004..006, plan → tickets #13–#18 (`factory:planned`) |
 | 2c | Console: "your turn" (Needs you list, Board chips, page banner), Briefs lane, brief page with documents and its tickets | ✅ Checked live on #9 |
+| 4a | Hardening group 1, merge/close handling (M6), "update open PRs when `main` moves" | ⬜ Next; before #13–#18 go to the coder |
+| 4b | Self-review spike (subagent limits, hooks, cost), then fresh-eye self-review per role | ⬜ Planned |
+| 4c | Delivery: fewest-tickets planner, one-ticket briefs straight to `main`, approach B (feature branch, factory merges tickets, final pass, one human merge) for 2+ tickets | ⬜ Planned |
 
 ## Test matrix (slice 1, on real tickets)
 
@@ -85,6 +88,83 @@ How it works: a person labels an issue `factory:brief` → **spec** asks questio
 
 Demo brief: **"Let people book recurring meetings."**
 
+## Plan after slice 2 (discussed 2026-12-16)
+
+### Two ways in: ticket or brief
+
+The person chooses by label. **Brief vs ticket = does it need design?** **How many tickets = does it need splitting?** (the planner answers that, and the person approves it with the plan).
+
+| | **Ticket** (`factory:ready`) | **Brief** (`factory:brief`) |
+|---|---|---|
+| For | A clear change that fits one PR, no design decisions; the person can write the acceptance criteria | Open questions, design choices, or several PRs |
+| Flow | coder → CI → reviewer bot → person merges into `main` (slice 1, unchanged) | spec → ADRs → plan → tickets → delivery (below) |
+
+- **A brief can have one ticket.** What makes it a brief is the design need, not the size.
+- **Ticket turns out big:** the coder reports `blocked` with "this needs a brief" and why; the person relabels it `factory:brief`, and the spec starts from the ticket and the coder's comment.
+- **Triage agent** (suggests ticket or brief, the person decides): later, not now.
+
+### Planner: the fewest tickets
+
+- "Use the fewest tickets. One ticket when one coder run can do it as one reviewable PR (roughly under 60 turns, a diff a reviewer can hold in mind). Split only for size or for real parallel work." Limit 1–6 (today's prompt says 2–6 and "about one route per ticket", which over-split #9 into 6; 1–2 were plausible).
+- Why not always one coder with subagents: one run has limits (60 turns, a 45-minute job, one context), subagents share one working copy, a failure loses everything, and one large PR weakens review. Splitting pays for size and parallelism, at the cost of coordination.
+
+### Delivery: one-ticket briefs
+
+The ticket goes straight to `main` (no feature branch). The reviewer also checks it against the brief's spec (requirements and worked examples). The person's merge is the final gate.
+
+### Delivery: briefs with 2+ tickets (approach B, feature branch)
+
+1. **Plan merged** → tickets (`factory:planned`) and a feature branch `feature/<brief>` from `main`.
+2. **The person's go:** one label on the brief (e.g. `factory:build`). The router marks ready every ticket whose dependencies are done.
+3. **Each ticket runs the slice-1 loop against `feature/<brief>`:** the coder branches from it and opens its PR into it; CI and the reviewer bot as today. **When CI is green and the reviewer approves, the factory merges** into the feature branch and closes the ticket (GitHub only auto-closes on `main`). Dependents become ready; independent tickets run in parallel.
+4. **Keeping up with `main`:** the factory merges `main` into the feature branch (as a bot, so the person's approval still counts); conflicts go to the **brief's coder**.
+5. **Last ticket merged** → the factory opens `feature/<brief> → main` (`Closes #<brief>`); ADRs go from *proposed* to *accepted* in it.
+6. **Final pass on the brief's thread:** a **final reviewer** reads the spec, ADRs and the whole diff, runs the checks and the spec's worked examples as e2e tests, and submits a real review with a requirement-by-requirement table. **Changes requested → the brief's coder** fixes them on the feature branch, then the final reviewer again (rounds and limit as in slice 1). Findings too big to fix (a missing requirement, a design problem) → `needs-human`: the person replies with `/code`, or amends the plan (a new ticket, back to step 3).
+7. **The person's gate:** review the feature PR, with the final report and the history by ticket; approve and merge into `main`. The brief closes as done.
+
+| Where the person is involved | |
+|---|---|
+| Brief, spec questions, spec, ADRs, plan | ✅ as today |
+| Go (`factory:build`) | ✅ once |
+| Each ticket PR into the feature branch | ✗ the factory merges after CI and the reviewer bot |
+| Final-pass findings too big to fix | ✅ only when flagged |
+| Feature PR into `main` | ✅ final review and merge |
+
+**To build:**
+- `feature/*` branch rules: PRs and green CI, no human approval, only the factory merges. `main` is unchanged.
+- A merge identity: an app token, not `GITHUB_TOKEN` (its merges trigger no workflows).
+- Router rules: PR base `feature/<brief>` for planned tickets, dependency-driven ready, merge when approved and green, open the feature PR after the last ticket, the final-pass loop on the brief thread.
+- A final-reviewer role (or the reviewer in a "feature" mode). The coder knows a brief thread's branch is `feature/<brief>`.
+- The "update open PRs when `main` moves" rule, also for `feature/*`.
+- Console: brief progress ("Building 3/6", "Final review", "Your turn: merge the feature PR").
+
+**Risks accepted:** agent code lands on the feature branch without a person per piece (safety from CI, guard, reviewer bot, final pass, final review; hardening group 1 matters more); one larger final review instead of several small ones; a long-lived branch drifts from `main`.
+
+### Human gates today (no auto-approval)
+
+Spec → architecture and architecture → plan move only on a person's approval (bot reviews on design PRs are ignored). Plan → tickets needs the person's approval and merge (branch protection + `design-gate`). No agent reviews design documents today. Possible later: an advisory agent review of each design stage before the person's; auto-approval of some stages only after that review has proven itself.
+
+### Self-review: every role checks its work with fresh eyes before handing off
+
+1. The role finishes its work (code with passing checks; spec, ADRs or plan).
+2. A **review subagent** with a **fixed prompt in its own definition** (not written by the author), **read-only** (read, search, tests, `git diff`), given the artifacts and the source of truth (ticket or spec, ADRs), not the author's reasoning, returns numbered findings.
+3. **The author corrects:** fixes valid findings and re-runs what applies (tests, typecheck, plan check); dismisses the rest with a one-line reason. The subagent never edits (one writer keeps the guard and checks simple).
+4. A second pass only if something substantial changed, on the fixes only. **Two passes at most.**
+5. Then push, open the PR or submit the review. What can't be fixed: the coder fixes it or reports `blocked` (never pushes known-broken work); spec, architect and planner list it in the PR under **"Self-review: open points"**.
+
+| Role | Fresh-eye check |
+|---|---|
+| spec | ambiguous or untestable requirements; contradictions with the brief, the answers or ADRs; missing edge cases |
+| architect | conflicts with existing ADRs; options that aren't real alternatives; spec requirements the design doesn't cover |
+| planner | requirements no ticket covers; tickets too big or split for no reason; wrong dependencies |
+| coder | the diff against the acceptance criteria, conventions and ADRs; missing or weak tests; unrelated changes |
+| reviewer | its own findings: drops false positives, sharpens vague ones, fixes wrong references before submitting |
+
+- **Record:** `self_review: { passes, fixed, dismissed: [{finding, why}], open: [...] }` in each role's report and run record; the console shows it on the run page and in runs health (dismissed findings show if an agent brushes off its reviewer).
+- **It's a self-check, not independent review:** same run and identity, the author decides. It adds to the reviewer bot and the person's gates; it doesn't replace them.
+- **Spike first:** can a role be limited to only its named review subagent; do the guard hook and allowed-tools list apply to subagent tool calls; cost and time (subagent turns don't count toward `maxTurns` but use the subscription; the 45-minute job may need room).
+- **Rollout:** coder and planner first, then the reviewer's finding check, then spec and architect. Compare in the console: review rounds per ticket, stops, turns, time.
+
 ## Decisions log
 
 | Date | Decision | Why |
@@ -109,6 +189,9 @@ Demo brief: **"Let people book recurring meetings."**
 | 2026-12-16 | **One designer app** for spec, architect and planner | No design role approves anything, so separate identities would only add setup |
 | 2026-12-16 | Design roles get a **write allowlist** (guard hook + diff check), no npm, Bash limited to git/gh | Least privilege from the start (part of hardening group 1's tool narrowing) |
 | 2026-12-16 | Slice 2 can run before hardening group 1; **planned tickets wait for group 1** before being marked ready | Design roles never run code; the coder does |
+| 2026-12-16 | **Two ways in:** ticket (`factory:ready`, slice-1 flow) or brief (`factory:brief`, design flow); the person chooses. A brief can have one ticket | Small changes shouldn't pay for design; a brief is about needing design, not size |
+| 2026-12-16 | **Planned: approach B for briefs with 2+ tickets** (feature branch, the factory merges tickets after CI and the reviewer bot, final pass on the brief thread with the brief's coder fixing findings, one human merge into `main`); one-ticket briefs go straight to `main` | The person reviews intent (spec, ADRs, plan) and the finished feature; `main` only gets whole, checked features |
+| 2026-12-16 | **Planned: fresh-eye self-review in every role** before handing off; the author corrects, the subagent only reports | Catch mistakes before a round trip; one writer keeps the guard simple |
 | 2026-12-16 | **Merge gate for design PRs** (required check `design-gate`: no merge until the plan is in and valid), kept one design PR per brief | An approval satisfied branch protection, so the design PR could be merged after the first stage (#10). The user chose the gate over one PR per stage |
 | 2026-12-16 | **Design PRs must be opened by the designer bot**, never a person | A person can't approve their own PR, and their approval is both the stage gate and the merge requirement |
 | 2026-12-16 | **"Your turn" is a label** (`needs-answers`, `needs-approval`, plus existing `approved`, `needs-human`); one console function derives what to do from them | GitHub and the console agree; a brief never waits silently |
@@ -129,7 +212,9 @@ Demo brief: **"Let people book recurring meetings."**
 
 ## Next
 
-1. **Hardening group 1 before marking #13–#18 ready** (they go to the coder). Start with #13 and #14 (no dependencies, can run in parallel).
-2. Hardening group 1 (tool narrowing, reviewer isolation, guard as a required CI job, `needs-human` as a real stop), plus merge/close handling (M6) and the "update open PRs when `main` moves" rule.
-3. Remaining slice-1 matrix: reviewer-bot changes (write a ticket with a deliberate gap), CI-fix (when it happens). Round limit stays covered by the stubbed router tests.
+1. **Hardening group 1** (tool narrowing, reviewer isolation, guard as a required CI job, `needs-human` as a real stop), plus merge/close handling (M6) and the "update open PRs when `main` moves" rule. Required before #13–#18 go to the coder.
+2. **Self-review spike**, then self-review for the coder and planner (see *Plan after slice 2*).
+3. **Delivery for briefs:** planner "fewest tickets" rule; one-ticket briefs straight to `main` with a spec check; approach B for 2+ tickets. Brief #9 (6 tickets, #13–#18) is the first candidate, possibly re-planned with fewer tickets.
+4. Coder reads the brief's spec when a ticket belongs to a brief (one paragraph in the coder's prompt).
+5. Remaining slice-1 matrix: reviewer-bot changes (write a ticket with a deliberate gap), CI-fix (when it happens). Round limit stays covered by the stubbed router tests.
 
