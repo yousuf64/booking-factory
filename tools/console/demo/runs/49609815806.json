@@ -1,0 +1,192 @@
+{
+ "run": {
+  "runId": 49609815806,
+  "workflow": "Factory agent",
+  "title": "coder · #3 · r1",
+  "event": "repository_dispatch",
+  "actor": "github-actions[bot]",
+  "status": "completed",
+  "conclusion": "failure",
+  "createdAt": "2026-12-15T18:02:02Z",
+  "updatedAt": "2026-12-15T18:02:17Z",
+  "url": "https://github.com/yousuf64/booking-factory/actions/runs/49609815806",
+  "headBranch": "main",
+  "headSha": "d782899e03b162c5d30693e4b6214015f359801b",
+  "role": "coder",
+  "thread": 3,
+  "round": 1,
+  "ciFix": false,
+  "record": {
+   "v": 1,
+   "thread": 3,
+   "role": "coder",
+   "round": 1,
+   "run_id": "49609815806",
+   "trigger": "ready",
+   "route_run": "49609759049",
+   "bot": "",
+   "session": "none",
+   "session_id": "",
+   "turns": 0,
+   "duration_s": 0,
+   "outcome": "stopped",
+   "failure": "error",
+   "reason": "the agent run failed or returned no report",
+   "facts": {
+    "head_before": "",
+    "head_after": "",
+    "review": {}
+   },
+   "started_at": "2026-12-15T18:02:08Z",
+   "report": {}
+  }
+ },
+ "decision": {
+  "action": "dispatch",
+  "rule": "ready_label",
+  "reason": "ready label added by a person",
+  "thread": "3",
+  "role": "coder",
+  "round": "1",
+  "trigger": "ready",
+  "add": [
+   "factory:stage/building"
+  ],
+  "remove": [
+   "factory:ready",
+   "factory:needs-human",
+   "factory:approved"
+  ],
+  "route_run": "49609759049",
+  "event": "issues",
+  "sender": "yousuf64"
+ },
+ "steps": [
+  {
+   "name": "Validate payload",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Create role token",
+   "status": "completed",
+   "conclusion": "failure",
+   "seconds": 1
+  },
+  {
+   "name": "Bot identity",
+   "status": "completed",
+   "conclusion": "skipped",
+   "seconds": 0
+  },
+  {
+   "name": "Snapshot before",
+   "status": "completed",
+   "conclusion": "skipped",
+   "seconds": 0
+  },
+  {
+   "name": "Run actions/checkout@v4",
+   "status": "completed",
+   "conclusion": "skipped",
+   "seconds": 0
+  },
+  {
+   "name": "Read role from main",
+   "status": "completed",
+   "conclusion": "skipped",
+   "seconds": 0
+  },
+  {
+   "name": "Run actions/setup-node@v4",
+   "status": "completed",
+   "conclusion": "skipped",
+   "seconds": 0
+  },
+  {
+   "name": "Run npm ci",
+   "status": "completed",
+   "conclusion": "skipped",
+   "seconds": 0
+  },
+  {
+   "name": "Playwright browser",
+   "status": "completed",
+   "conclusion": "skipped",
+   "seconds": 0
+  },
+  {
+   "name": "Restore session",
+   "status": "completed",
+   "conclusion": "skipped",
+   "seconds": 0
+  },
+  {
+   "name": "Build context and arguments",
+   "status": "completed",
+   "conclusion": "skipped",
+   "seconds": 0
+  },
+  {
+   "name": "Run Claude",
+   "status": "completed",
+   "conclusion": "skipped",
+   "seconds": 0
+  },
+  {
+   "name": "Save session id",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Save session",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Collect facts",
+   "status": "completed",
+   "conclusion": "failure",
+   "seconds": 2
+  },
+  {
+   "name": "Guard check",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Classify outcome",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Flag for a person",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 2
+  },
+  {
+   "name": "Run record",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Upload run record",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Upload trace",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  }
+ ]
+}

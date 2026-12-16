@@ -1,0 +1,225 @@
+{
+ "ticket": {
+  "number": 3,
+  "title": "Cancel a booking",
+  "state": "open",
+  "url": "https://github.com/yousuf64/booking-factory/issues/3",
+  "labels": [
+   "factory:approved"
+  ],
+  "pr": {
+   "number": 4,
+   "title": "Cancel a booking (#3)",
+   "state": "open",
+   "merged": false,
+   "headRef": "factory/3",
+   "headSha": "4754b4abef0d54ffa6e32b78d04f34decfa1419c",
+   "author": "booking-factory-coder[bot]",
+   "url": "https://github.com/yousuf64/booking-factory/pull/4",
+   "lastReviewState": "APPROVED",
+   "lastReviewBy": "booking-factory-reviewer[bot]"
+  },
+  "updatedAt": "2026-12-15T18:14:36Z",
+  "ciOnHead": {
+   "status": "completed",
+   "conclusion": "success",
+   "url": "https://github.com/yousuf64/booking-factory/actions/runs/49611780091"
+  },
+  "stage": "approved"
+ },
+ "events": [
+  {
+   "at": "2026-12-15T18:01:41Z",
+   "kind": "label",
+   "actor": "yousuf64",
+   "text": "added factory:ready",
+   "tone": "info"
+  },
+  {
+   "at": "2026-12-15T18:01:45Z",
+   "kind": "route",
+   "actor": "router",
+   "text": "→ coder · round 1",
+   "detail": "rule ready_label: ready label added by a person",
+   "url": "https://github.com/yousuf64/booking-factory/actions/runs/49609759049"
+  },
+  {
+   "at": "2026-12-15T18:01:52Z",
+   "kind": "label",
+   "actor": "github-actions[bot]",
+   "text": "removed factory:ready",
+   "tone": "info"
+  },
+  {
+   "at": "2026-12-15T18:01:55Z",
+   "kind": "label",
+   "actor": "github-actions[bot]",
+   "text": "added factory:stage/building",
+   "tone": "info"
+  },
+  {
+   "at": "2026-12-15T18:02:02Z",
+   "kind": "agent",
+   "actor": "coder",
+   "text": "coder round 1: stopped (error)",
+   "detail": "none session · 0 turns",
+   "url": "/runs/49609815806",
+   "tone": "bad"
+  },
+  {
+   "at": "2026-12-15T18:02:12Z",
+   "kind": "label",
+   "actor": "github-actions[bot]",
+   "text": "added factory:needs-human",
+   "tone": "bad"
+  },
+  {
+   "at": "2026-12-15T18:02:13Z",
+   "kind": "comment",
+   "actor": "github-actions[bot]",
+   "text": "commented on the issue",
+   "detail": "Factory · coder round 1 stopped (`error`): the agent run failed or returned no report. A person needs to decide. Run: https://github.com/yo…",
+   "url": "https://github.com/yousuf64/booking-factory/issues/3#issuecomment-7744756547",
+   "tone": "bad"
+  },
+  {
+   "at": "2026-12-15T18:07:07Z",
+   "kind": "label",
+   "actor": "yousuf64",
+   "text": "removed factory:stage/building",
+   "tone": "info"
+  },
+  {
+   "at": "2026-12-15T18:07:07Z",
+   "kind": "label",
+   "actor": "yousuf64",
+   "text": "removed factory:needs-human",
+   "tone": "info"
+  },
+  {
+   "at": "2026-12-15T18:07:10Z",
+   "kind": "label",
+   "actor": "yousuf64",
+   "text": "added factory:ready",
+   "tone": "info"
+  },
+  {
+   "at": "2026-12-15T18:07:13Z",
+   "kind": "route",
+   "actor": "router",
+   "text": "→ coder · round 1",
+   "detail": "rule ready_label: ready label added by a person",
+   "url": "https://github.com/yousuf64/booking-factory/actions/runs/49610900177"
+  },
+  {
+   "at": "2026-12-15T18:07:20Z",
+   "kind": "label",
+   "actor": "github-actions[bot]",
+   "text": "removed factory:ready",
+   "tone": "info"
+  },
+  {
+   "at": "2026-12-15T18:07:23Z",
+   "kind": "label",
+   "actor": "github-actions[bot]",
+   "text": "added factory:stage/building",
+   "tone": "info"
+  },
+  {
+   "at": "2026-12-15T18:07:27Z",
+   "kind": "agent",
+   "actor": "coder",
+   "text": "coder round 1: ok",
+   "detail": "fresh session · 36 turns · I added `POST /api/bookings/{id}/cancel` for issue #3 and opened PR #4 from branch `factory/3`. Typecheck, lint, unit and integration tests (17 passed) and e2e (5 passed) all pass locally. The route returns 200 with `{ booking }` (status `cancelled`), 404 `not_found` for an unknown id, 409 `already_cancelled` if it's already cancelled, and 400 `invalid_input` with zod's issues for a non-numeric id. `cancelBooking(id)` in `lib/repo/bookings.ts` does the cancel as one conditional update, so two cancels at the same time can't both succeed. A new zod schema, `bookingIdParamsSchema`, checks the id. Tests cover the repo function (confirmed booking, unknown id, already cancelled, other bookings untouched), the id schema, and the route's 200/409, 404 and 400 cases. The e2e test writes its booking row straight into the e2e SQLite file with better-sqlite3, because there's no create endpoint yet and the generated Prisma client won't load under Playwright. The PR body lists this and the other assumptions (the `{ booking }` response shape, digits-only ids), and the handoff notes are in `.factory/notes/3.md`. One leftover: a temporary file, `pr-body.tmp.md`, is still in the runner's working copy because deleting it needed approval. It isn't committed or pushed.",
+   "url": "/runs/49610945228",
+   "tone": "good"
+  },
+  {
+   "at": "2026-12-15T18:11:01Z",
+   "kind": "commit",
+   "actor": "booking-factory-coder[bot]",
+   "text": "pushed 4754b4a",
+   "detail": "Cancel a booking: POST /api/bookings/{id}/cancel",
+   "url": "https://github.com/yousuf64/booking-factory/commit/4754b4abef0d54ffa6e32b78d04f34decfa1419c"
+  },
+  {
+   "at": "2026-12-15T18:11:27Z",
+   "kind": "pr",
+   "actor": "booking-factory-coder[bot]",
+   "text": "opened PR #4",
+   "detail": "Cancel a booking (#3)",
+   "url": "https://github.com/yousuf64/booking-factory/pull/4"
+  },
+  {
+   "at": "2026-12-15T18:12:45Z",
+   "kind": "ci",
+   "actor": "CI",
+   "text": "success on 4754b4a",
+   "url": "https://github.com/yousuf64/booking-factory/actions/runs/49611780091",
+   "tone": "good"
+  },
+  {
+   "at": "2026-12-15T18:12:48Z",
+   "kind": "route",
+   "actor": "router",
+   "text": "→ reviewer · round 1",
+   "detail": "rule ci_green: CI green on a coder commit",
+   "url": "https://github.com/yousuf64/booking-factory/actions/runs/49612041801"
+  },
+  {
+   "at": "2026-12-15T18:12:59Z",
+   "kind": "label",
+   "actor": "github-actions[bot]",
+   "text": "removed factory:stage/building",
+   "tone": "info"
+  },
+  {
+   "at": "2026-12-15T18:13:00Z",
+   "kind": "label",
+   "actor": "github-actions[bot]",
+   "text": "added factory:stage/review",
+   "tone": "info"
+  },
+  {
+   "at": "2026-12-15T18:13:07Z",
+   "kind": "agent",
+   "actor": "reviewer",
+   "text": "reviewer round 1: ok",
+   "detail": "fresh session · 8 turns · I approved PR #4 in round 1 with no blocking findings. The PR adds `POST /api/bookings/{id}/cancel` for issue #3. It returns 200 `{ booking }`, 404 `not_found`, 409 `already_cancelled`, and a 400 in the ADR-003 shape for a bad id. The cancel logic is `cancelBooking` in `lib/repo/bookings.ts` (ADR-002): one conditional update, then a read of the booking. The route calls `await connection()` before reading. The ticket's integration and e2e tests are all there, plus a unit test for the id schema. There are no new dependencies and nothing changes outside scope; `better-sqlite3` was already a dependency. The assumptions are reasonable. I left two non-blocking notes. First, the e2e test inserts rows with raw SQL, so it depends on the table's columns and date format; it should seed through a create endpoint once one exists. Second, the update and the read in `cancelBooking` could be wrapped in a transaction to remove a small gap if bookings can ever be deleted.",
+   "url": "/runs/49612106197",
+   "tone": "good"
+  },
+  {
+   "at": "2026-12-15T18:14:21Z",
+   "kind": "review",
+   "actor": "booking-factory-reviewer[bot]",
+   "text": "approved on 4754b4a",
+   "detail": "Reviewer · round 1",
+   "url": "https://github.com/yousuf64/booking-factory/pull/4#pullrequestreview-6357384748",
+   "tone": "good"
+  },
+  {
+   "at": "2026-12-15T18:14:26Z",
+   "kind": "route",
+   "actor": "router",
+   "text": "labels: +factory:approved",
+   "detail": "rule reviewer_approved: the reviewer approved; waiting for a person to merge",
+   "url": "https://github.com/yousuf64/booking-factory/actions/runs/49612377427"
+  },
+  {
+   "at": "2026-12-15T18:14:34Z",
+   "kind": "label",
+   "actor": "github-actions[bot]",
+   "text": "removed factory:stage/review",
+   "tone": "info"
+  },
+  {
+   "at": "2026-12-15T18:14:36Z",
+   "kind": "label",
+   "actor": "github-actions[bot]",
+   "text": "added factory:approved",
+   "tone": "info"
+  }
+ ],
+ "notes": "# #3 · Cancel a booking\n\n## Decisions\n\n- `POST /api/bookings/[id]/cancel` (`app/api/bookings/[id]/cancel/route.ts`): `await connection()`, zod-parse params, call `cancelBooking`.\n- 200 body is `{ booking }` (wrapped, matching `GET /api/bookings` → `{ bookings }`).\n- `cancelBooking(id)` in `lib/repo/bookings.ts` returns a result union `{ ok: true, booking } | { ok: false, error: \"not_found\" | \"already_cancelled\" }`; the route maps errors to 404/409 with `{ error }`.\n- Cancel is one conditional `updateMany` (`status != \"cancelled\"`), so concurrent cancels can't both succeed.\n- `bookingIdParamsSchema` in `lib/validation/booking.ts`: digits only, positive, ≤ MAX_SAFE_INTEGER. Rejects `abc`, `1.5`, `-1`, `0`, `1e3`, whitespace.\n- E2E seeds the e2e SQLite file with better-sqlite3 directly (no create endpoint yet; the generated Prisma client uses `import.meta` and won't load under Playwright's CJS transform). Dates are written in the adapter's format (ISO with `+00:00`).\n\n## Open\n\n- No `POST /api/bookings` create endpoint yet; once it exists, the e2e test should seed through it.\n- Prisma CLI prints an upgrade notice (7 → 8 rc); ignored per rules.\n\n## Next\n\n- Nothing for this ticket beyond review.\n"
+}

@@ -1,0 +1,290 @@
+{
+ "run": {
+  "runId": 49615306997,
+  "workflow": "Factory agent",
+  "title": "coder · #5 · r1",
+  "event": "repository_dispatch",
+  "actor": "github-actions[bot]",
+  "status": "completed",
+  "conclusion": "success",
+  "createdAt": "2026-12-15T18:28:34Z",
+  "updatedAt": "2026-12-15T18:30:51Z",
+  "url": "https://github.com/yousuf64/booking-factory/actions/runs/49615306997",
+  "headBranch": "main",
+  "headSha": "cb1e283eef6f81a099b4e78bea2199a652d0460b",
+  "role": "coder",
+  "thread": 5,
+  "round": 1,
+  "ciFix": false,
+  "record": {
+   "v": 1,
+   "thread": 5,
+   "role": "coder",
+   "round": 1,
+   "run_id": "49615306997",
+   "trigger": "human_review",
+   "route_run": "49615253372",
+   "bot": "booking-factory-coder[bot]",
+   "session": "resumed",
+   "session_id": "151ec248-c931-4abd-a4c8-b9e734a55b57",
+   "turns": 16,
+   "duration_s": 47,
+   "outcome": "ok",
+   "failure": null,
+   "reason": "",
+   "facts": {
+    "head_before": "7f2f95c5a373f3fcadff39de75f596ad2c89f8a5",
+    "head_after": "f14fa93037e4ef00c52fa2817fec41112a6b52cd",
+    "review": {
+     "commit_id": null,
+     "id": null,
+     "state": null
+    }
+   },
+   "started_at": "2026-12-15T18:28:40Z",
+   "report": {
+    "outcome": "pushed",
+    "summary": "I made the concurrency test for acceptance criterion 7 stricter and pushed it as f14fa93 to PR #6. The test now runs the race 20 times. Each time it starts two overlapping `createBooking` calls in the same room at once (`Promise.all`) and checks three things: exactly one succeeds, the other returns `{ ok: false, error: \"overlap\", conflictingId: <winner id> }`, and only one row is saved. SQLite never reported a busy/locked error. With one Prisma client, the better-sqlite3 adapter runs transactions one at a time (an in-process mutex is taken before `BEGIN`), so the second call sees the first booking and returns a clean `overlap`. That is why I added no busy/locked handling to the repository layer. This only holds inside one server process. With several processes the second request could get a busy error instead of `overlap`; I noted that, and the fix if it ever matters, under Open in `.factory/notes/5.md` and on the PR. Unit and integration tests (22), typecheck and lint pass; I didn't re-run e2e because no routes or pages changed. I also explained the finding in a PR comment."
+   }
+  }
+ },
+ "decision": {
+  "action": "dispatch",
+  "rule": "person_changes",
+  "reason": "changes requested by yousuf64",
+  "thread": "5",
+  "role": "coder",
+  "round": "1",
+  "trigger": "human_review",
+  "note": "The transaction looks right, but acceptance criterion 7 (\"two simultaneous requests can't both succeed\") isn't proven by any test.\n\n1. Add an integration test that starts two `createBooking` calls for overlapping slots in the same room **at the same time** (`Promise.all`) and asserts that exactly one succeeds and the other returns `{ ok: false, error: \"overlap\" }`. If SQLite reports a busy/locked error instead, handle it in the repository layer so the caller still gets a clean `overlap` result, and note what you found in the notes file.",
+  "add": [
+   "factory:stage/building"
+  ],
+  "remove": [
+   "factory:stage/review",
+   "factory:needs-human",
+   "factory:approved"
+  ],
+  "route_run": "49615253372",
+  "event": "pull_request_review",
+  "sender": "yousuf64"
+ },
+ "steps": [
+  {
+   "name": "Validate payload",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Create role token",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Bot identity",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Snapshot before",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Run actions/checkout@v4",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Read role from main",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Run actions/setup-node@v4",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 5
+  },
+  {
+   "name": "Run npm ci",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 26
+  },
+  {
+   "name": "Playwright browser",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 25
+  },
+  {
+   "name": "Restore session",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Build context and arguments",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Run Claude",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 61
+  },
+  {
+   "name": "Save session id",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Save session",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Collect facts",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 3
+  },
+  {
+   "name": "Guard check",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Classify outcome",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Flag for a person",
+   "status": "completed",
+   "conclusion": "skipped",
+   "seconds": 0
+  },
+  {
+   "name": "Run record",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Upload run record",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Upload trace",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  }
+ ],
+ "trace": {
+  "toolCounts": {
+   "Bash": 11,
+   "Edit": 3,
+   "StructuredOutput": 1
+  },
+  "steps": [
+   {
+    "n": 1,
+    "tool": "Bash",
+    "summary": "git status --short && git log --oneline -3 && gh pr view 6 --comments | tail -30 && gh api repos/yousuf64/boo…",
+    "isError": true
+   },
+   {
+    "n": 2,
+    "tool": "Bash",
+    "summary": "git status --short && git log --oneline -3 && gh pr view 6 --comments",
+    "isError": true
+   },
+   {
+    "n": 3,
+    "tool": "Bash",
+    "summary": "gh api repos/yousuf64/booking-factory/pulls/6/comments",
+    "isError": true
+   },
+   {
+    "n": 4,
+    "tool": "Edit",
+    "summary": "tests/integration/bookings-repo.test.ts"
+   },
+   {
+    "n": 5,
+    "tool": "Bash",
+    "summary": "npm test 2>&1 | grep -iE \"busy|locked|✓|×|FAIL|Tests|passed|failed\" | head -20"
+   },
+   {
+    "n": 6,
+    "tool": "Bash",
+    "summary": "for i in 1 2 3; do npx vitest run tests/integration 2>&1 | grep -E \"Tests \"; done; npm run typecheck 2>&1 | t…",
+    "isError": true
+   },
+   {
+    "n": 7,
+    "tool": "Bash",
+    "summary": "npm test > /tmp/t1.log 2>&1 && npm test > /tmp/t2.log 2>&1 && npm test > /tmp/t3.log 2>&1 && npm run typechec…",
+    "isError": true
+   },
+   {
+    "n": 8,
+    "tool": "Bash",
+    "summary": "npm test"
+   },
+   {
+    "n": 9,
+    "tool": "Bash",
+    "summary": "npm run typecheck"
+   },
+   {
+    "n": 10,
+    "tool": "Bash",
+    "summary": "npm run lint"
+   },
+   {
+    "n": 11,
+    "tool": "Edit",
+    "summary": ".factory/notes/5.md"
+   },
+   {
+    "n": 12,
+    "tool": "Edit",
+    "summary": ".factory/notes/5.md"
+   },
+   {
+    "n": 13,
+    "tool": "Bash",
+    "summary": "git add tests/integration/bookings-repo.test.ts .factory/notes/5.md && git commit -q -m \"Prove concurrent ove…"
+   },
+   {
+    "n": 14,
+    "tool": "Bash",
+    "summary": "gh pr comment 6 --body \"Addressed the review (AC 7) in f14fa93. 1. The integration test \\`lets exactly one of…"
+   },
+   {
+    "n": 15,
+    "tool": "StructuredOutput",
+    "summary": "returned its report"
+   }
+  ],
+  "finalText": "{\"outcome\":\"pushed\",\"summary\":\"I made the concurrency test for acceptance criterion 7 stricter and pushed it as f14fa93 to PR #6. The test now runs the race 20 times. Each time it starts two overlapping `createBooking` calls in the same room at once (`Promise.all`) and checks three things: exactly one succeeds, the other returns `{ ok: false, error: \\\"overlap\\\", conflictingId: <winner id> }`, and only one row is saved. SQLite never reported a busy/locked error. With one Prisma client, the better-sqlite3 adapter runs transactions one at a time (an in-process mutex is taken before `BEGIN`), so the second call sees the first booking and returns a clean `overlap`. That is why I added no busy/locked handling to the repository layer. This only holds inside one server process. With several processes the second request could get a busy error instead of `overlap`; I noted that, and the fix if it ever matters, under Open in `.factory/notes/5.md` and on the PR. Unit and integration tests (22), typecheck and lint pass; I didn't re-run e2e because no routes or pages changed. I also explained the finding in a PR comment.\"}"
+ }
+}

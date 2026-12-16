@@ -1,0 +1,256 @@
+{
+ "run": {
+  "runId": 49616083935,
+  "workflow": "Factory agent",
+  "title": "reviewer · #5 · r1",
+  "event": "repository_dispatch",
+  "actor": "github-actions[bot]",
+  "status": "completed",
+  "conclusion": "success",
+  "createdAt": "2026-12-15T18:32:18Z",
+  "updatedAt": "2026-12-15T18:33:49Z",
+  "url": "https://github.com/yousuf64/booking-factory/actions/runs/49616083935",
+  "headBranch": "main",
+  "headSha": "cb1e283eef6f81a099b4e78bea2199a652d0460b",
+  "role": "reviewer",
+  "thread": 5,
+  "round": 1,
+  "ciFix": false,
+  "record": {
+   "v": 1,
+   "thread": 5,
+   "role": "reviewer",
+   "round": 1,
+   "run_id": "49616083935",
+   "trigger": "ci_green",
+   "route_run": "49616015029",
+   "bot": "booking-factory-reviewer[bot]",
+   "session": "resumed",
+   "session_id": "16153edd-5f76-4433-9fbf-6bd5d4cd64a7",
+   "turns": 10,
+   "duration_s": 23,
+   "outcome": "ok",
+   "failure": null,
+   "reason": "",
+   "facts": {
+    "head_before": "f14fa93037e4ef00c52fa2817fec41112a6b52cd",
+    "head_after": "f14fa93037e4ef00c52fa2817fec41112a6b52cd",
+    "review": {
+     "commit_id": "f14fa93037e4ef00c52fa2817fec41112a6b52cd",
+     "id": 6357698001,
+     "state": "APPROVED"
+    }
+   },
+   "started_at": "2026-12-15T18:32:25Z",
+   "report": {
+    "blocking": 0,
+    "summary": "I approved PR #6 again at f14fa93 (round 1 of 3) with no blocking findings. This commit answers a person's round-1 request for changes. They said acceptance criterion 7 (two simultaneous requests can't both succeed) needed a real concurrency test, and that if SQLite reported busy/locked, the repository should still return a clean `overlap`. The integration test now runs the race 20 times. Each run fires two overlapping `createBooking` calls at once and checks for exactly one winner, a loser of exactly `{ ok: false, error: \"overlap\", conflictingId: <winner id> }`, and a single row afterwards. The coder found that SQLite never reports busy/locked here, and I confirmed why in the installed adapter: it takes a mutex before `BEGIN`, so transactions from one client run one after the other. So the repository needs no busy/locked handling. The finding is in the notes, and the multi-process case is under *Open* with a suggested fix. The commit changes only the test and the notes, so the rest of my earlier review still holds. `.review-body.md`, the file I wrote the review body to, is still untracked in the working directory and can be deleted."
+   }
+  }
+ },
+ "decision": {
+  "action": "dispatch",
+  "rule": "ci_green",
+  "reason": "CI green on a coder commit",
+  "thread": "5",
+  "role": "reviewer",
+  "round": "1",
+  "trigger": "ci_green",
+  "sha": "f14fa93037e4ef00c52fa2817fec41112a6b52cd",
+  "add": [
+   "factory:stage/review"
+  ],
+  "remove": [
+   "factory:stage/building"
+  ],
+  "route_run": "49616015029",
+  "event": "workflow_run",
+  "sender": "booking-factory-coder[bot]"
+ },
+ "steps": [
+  {
+   "name": "Validate payload",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Create role token",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Bot identity",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Snapshot before",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Run actions/checkout@v4",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Read role from main",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Run actions/setup-node@v4",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 4
+  },
+  {
+   "name": "Run npm ci",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 25
+  },
+  {
+   "name": "Playwright browser",
+   "status": "completed",
+   "conclusion": "skipped",
+   "seconds": 0
+  },
+  {
+   "name": "Restore session",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Build context and arguments",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Run Claude",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 42
+  },
+  {
+   "name": "Save session id",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Save session",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Collect facts",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 2
+  },
+  {
+   "name": "Guard check",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Classify outcome",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Flag for a person",
+   "status": "completed",
+   "conclusion": "skipped",
+   "seconds": 0
+  },
+  {
+   "name": "Run record",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 0
+  },
+  {
+   "name": "Upload run record",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  },
+  {
+   "name": "Upload trace",
+   "status": "completed",
+   "conclusion": "success",
+   "seconds": 1
+  }
+ ],
+ "trace": {
+  "toolCounts": {
+   "Bash": 6,
+   "Grep": 1,
+   "Write": 1,
+   "StructuredOutput": 1
+  },
+  "steps": [
+   {
+    "n": 1,
+    "tool": "Bash",
+    "summary": "git fetch -q origin 2>&1; git log --oneline -5 f14fa93037e4ef00c52fa2817fec41112a6b52cd; git diff --stat 7f2f…",
+    "isError": true
+   },
+   {
+    "n": 2,
+    "tool": "Bash",
+    "summary": "gh pr view 6 --json commits,reviews,headRefOid --jq '{head: .headRefOid, commits: [.commits[] | {oid: .oid[0:…"
+   },
+   {
+    "n": 3,
+    "tool": "Bash",
+    "summary": "gh pr view 6 --json reviews,comments --jq '.reviews[] | select(.author.login==\"yousuf64\") | .body'; gh api re…",
+    "isError": true
+   },
+   {
+    "n": 4,
+    "tool": "Bash",
+    "summary": "gh pr view 6 --json reviews,comments --jq '(.reviews[] | select(.author.login==\"yousuf64\") | .body), (.commen…"
+   },
+   {
+    "n": 5,
+    "tool": "Bash",
+    "summary": "git show f14fa93037e4ef00c52fa2817fec41112a6b52cd"
+   },
+   {
+    "n": 6,
+    "tool": "Grep",
+    "summary": "mutex|BEGIN"
+   },
+   {
+    "n": 7,
+    "tool": "Write",
+    "summary": ".review-body.md"
+   },
+   {
+    "n": 8,
+    "tool": "Bash",
+    "summary": "gh pr review 6 --approve --body-file .review-body.md"
+   },
+   {
+    "n": 9,
+    "tool": "StructuredOutput",
+    "summary": "returned its report"
+   }
+  ],
+  "finalText": "{\"blocking\":0,\"summary\":\"I approved PR #6 again at f14fa93 (round 1 of 3) with no blocking findings. This commit answers a person's round-1 request for changes. They said acceptance criterion 7 (two simultaneous requests can't both succeed) needed a real concurrency test, and that if SQLite reported busy/locked, the repository should still return a clean `overlap`. The integration test now runs the race 20 times. Each run fires two overlapping `createBooking` calls at once and checks for exactly one winner, a loser of exactly `{ ok: false, error: \\\"overlap\\\", conflictingId: <winner id> }`, and a single row afterwards. The coder found that SQLite never reports busy/locked here, and I confirmed why in the installed adapter: it takes a mutex before `BEGIN`, so transactions from one client run one after the other. So the repository needs no busy/locked handling. The finding is in the notes, and the multi-process case is under *Open* with a suggested fix. The commit changes only the test and the notes, so the rest of my earlier review still holds. `.review-body.md`, the file I wrote the review body to, is still untracked in the working directory and can be deleted.\"}"
+ }
+}

@@ -1,0 +1,222 @@
+{
+ "ticket": {
+  "number": 1,
+  "title": "List upcoming bookings",
+  "state": "open",
+  "url": "https://github.com/yousuf64/booking-factory/issues/1",
+  "labels": [],
+  "pr": {
+   "number": 2,
+   "title": "List upcoming bookings (#1)",
+   "state": "open",
+   "merged": false,
+   "headRef": "factory/1",
+   "headSha": "3d8e1fa86fbaa20366c6c8b18f7e8885cb0e200b",
+   "author": "claude[bot]",
+   "url": "https://github.com/yousuf64/booking-factory/pull/2"
+  },
+  "updatedAt": "2026-12-15T16:42:38Z",
+  "ciOnHead": {
+   "status": "completed",
+   "conclusion": "success",
+   "url": "https://github.com/yousuf64/booking-factory/actions/runs/49563320209"
+  },
+  "stage": "other"
+ },
+ "events": [
+  {
+   "at": "2026-12-15T14:22:11Z",
+   "kind": "label",
+   "actor": "yousuf64",
+   "text": "added factory:ready",
+   "tone": "info"
+  },
+  {
+   "at": "2026-12-15T14:22:25Z",
+   "kind": "agent",
+   "actor": "coder",
+   "text": "coder round 1: failed (error)",
+   "detail": "fresh session · 0 turns",
+   "url": "/runs/49561985638",
+   "tone": "good"
+  },
+  {
+   "at": "2026-12-15T14:23:27Z",
+   "kind": "label",
+   "actor": "github-actions[bot]",
+   "text": "removed factory:ready",
+   "tone": "info"
+  },
+  {
+   "at": "2026-12-15T14:23:27Z",
+   "kind": "label",
+   "actor": "github-actions[bot]",
+   "text": "added factory:stage/building",
+   "tone": "info"
+  },
+  {
+   "at": "2026-12-15T14:23:38Z",
+   "kind": "label",
+   "actor": "github-actions[bot]",
+   "text": "added factory:needs-human",
+   "tone": "bad"
+  },
+  {
+   "at": "2026-12-15T14:23:40Z",
+   "kind": "comment",
+   "actor": "github-actions[bot]",
+   "text": "commented on the issue",
+   "detail": "Factory · coder round 1 stopped: the run failed (failed). A person needs to decide. Run: https://github.com/yousuf64/booking-factory/action…",
+   "url": "https://github.com/yousuf64/booking-factory/issues/1#issuecomment-7738159992",
+   "tone": "bad"
+  },
+  {
+   "at": "2026-12-15T14:25:35Z",
+   "kind": "label",
+   "actor": "yousuf64",
+   "text": "removed factory:stage/building",
+   "tone": "info"
+  },
+  {
+   "at": "2026-12-15T14:25:35Z",
+   "kind": "label",
+   "actor": "yousuf64",
+   "text": "removed factory:needs-human",
+   "tone": "info"
+  },
+  {
+   "at": "2026-12-15T14:25:38Z",
+   "kind": "label",
+   "actor": "yousuf64",
+   "text": "added factory:ready",
+   "tone": "info"
+  },
+  {
+   "at": "2026-12-15T14:25:50Z",
+   "kind": "agent",
+   "actor": "coder",
+   "text": "coder round 1: pr_opened",
+   "detail": "fresh session · 27 turns · Opened PR #2 (branch factory/1) for #1. I added `listUpcomingBookings(now)` to `lib/repo/bookings.ts`. It returns confirmed bookings that start strictly after `now`, soonest first. The home page now has an async `UpcomingBookings` server component inside `<Suspense>` that calls `await connection()` and then the repo function. It shows a table of guest, room, start and end (formatted in UTC), or \"No upcoming bookings\" when there are none. `GET /api/bookings` is unchanged. I added integration tests showing past and cancelled bookings are excluded, results are ordered by start time, and a booking starting exactly at `now` is left out. An e2e test checks the empty state on a fresh database. Typecheck, lint, unit/integration tests (6 passed) and e2e tests (3 passed, production build) all pass. Notes are in `.factory/notes/1.md`. They record the UTC display choice and the ignored Prisma upgrade notice under Open.",
+   "url": "/runs/49562706057",
+   "tone": "good"
+  },
+  {
+   "at": "2026-12-15T14:27:06Z",
+   "kind": "label",
+   "actor": "github-actions[bot]",
+   "text": "removed factory:ready",
+   "tone": "info"
+  },
+  {
+   "at": "2026-12-15T14:27:06Z",
+   "kind": "label",
+   "actor": "github-actions[bot]",
+   "text": "added factory:stage/building",
+   "tone": "info"
+  },
+  {
+   "at": "2026-12-15T14:28:34Z",
+   "kind": "commit",
+   "actor": "github-actions[bot]",
+   "text": "pushed 3d8e1fa",
+   "detail": "List upcoming confirmed bookings on the home page",
+   "url": "https://github.com/yousuf64/booking-factory/commit/3d8e1fa86fbaa20366c6c8b18f7e8885cb0e200b"
+  },
+  {
+   "at": "2026-12-15T14:28:44Z",
+   "kind": "pr",
+   "actor": "claude[bot]",
+   "text": "opened PR #2",
+   "detail": "List upcoming bookings (#1)",
+   "url": "https://github.com/yousuf64/booking-factory/pull/2"
+  },
+  {
+   "at": "2026-12-15T14:28:55Z",
+   "kind": "agent",
+   "actor": "reviewer",
+   "text": "reviewer round 1: approved",
+   "detail": "fresh session · 6 turns · PR #2 meets every acceptance criterion in ticket #1, and typecheck, lint and unit/integration tests (6 passed) all pass; I did not run the e2e suite. `listUpcomingBookings(now)` in `lib/repo/bookings.ts` returns confirmed bookings that start after `now`, soonest first. The home page uses it through `lib/repo/` (ADR-002), calls `await connection()` inside a Suspense boundary before reading, and shows guest, room and start/end times, or \"No upcoming bookings\" when there are none. `GET /api/bookings` is unchanged. The integration test covers the past, cancelled, ordering and starts-exactly-now cases, and the e2e test covers the empty state. There are no new dependencies and no changes to protected paths. The PR's assumptions are reasonable: upcoming means strictly after now, there is no limit, and times are shown in UTC. Two non-blocking notes: the test sets up the cancelled booking with a direct `db` update (allowed in tests), and a venue time zone could be a follow-up ticket.",
+   "url": "/runs/49563341580",
+   "tone": "good"
+  },
+  {
+   "at": "2026-12-15T14:29:36Z",
+   "kind": "label",
+   "actor": "github-actions[bot]",
+   "text": "removed factory:stage/building",
+   "tone": "info"
+  },
+  {
+   "at": "2026-12-15T14:29:36Z",
+   "kind": "label",
+   "actor": "github-actions[bot]",
+   "text": "added factory:stage/review",
+   "tone": "info"
+  },
+  {
+   "at": "2026-12-15T14:29:57Z",
+   "kind": "ci",
+   "actor": "CI",
+   "text": "success on 3d8e1fa",
+   "url": "https://github.com/yousuf64/booking-factory/actions/runs/49563320209",
+   "tone": "good"
+  },
+  {
+   "at": "2026-12-15T14:30:23Z",
+   "kind": "review",
+   "actor": "claude[bot]",
+   "text": "commented on 3d8e1fa",
+   "detail": "Reviewer · round 1 · ✅ Approved",
+   "url": "https://github.com/yousuf64/booking-factory/pull/2#pullrequestreview-6353104590",
+   "tone": "info"
+  },
+  {
+   "at": "2026-12-15T14:30:31Z",
+   "kind": "label",
+   "actor": "github-actions[bot]",
+   "text": "removed factory:stage/review",
+   "tone": "info"
+  },
+  {
+   "at": "2026-12-15T16:41:09Z",
+   "kind": "comment",
+   "actor": "yousuf64",
+   "text": "commented on the PR",
+   "detail": "/review",
+   "url": "https://github.com/yousuf64/booking-factory/pull/2#issuecomment-7742359319"
+  },
+  {
+   "at": "2026-12-15T16:41:19Z",
+   "kind": "agent",
+   "actor": "reviewer",
+   "text": "reviewer round 2: approved",
+   "detail": "resumed session · 7 turns · Round 2 was triggered by the owner's `/review` comment. The PR head is still `3d8e1fa`, the same commit I approved in round 1, so nothing has changed. I re-ran typecheck, lint and the unit/integration tests, and all pass (6 tests). Round 1 had no blocking findings, and with no new code there are none to add. The PR still meets ticket #1: `listUpcomingBookings(now)` lives in `lib/repo/`, the home page reads it after `await connection()` inside Suspense, the empty state shows \"No upcoming bookings\", there are integration and e2e tests, and `GET /api/bookings` is unchanged. I posted a round-2 approval comment.",
+   "url": "/runs/49592477145",
+   "tone": "good"
+  },
+  {
+   "at": "2026-12-15T16:41:55Z",
+   "kind": "label",
+   "actor": "github-actions[bot]",
+   "text": "added factory:stage/review",
+   "tone": "info"
+  },
+  {
+   "at": "2026-12-15T16:42:32Z",
+   "kind": "review",
+   "actor": "claude[bot]",
+   "text": "commented on 3d8e1fa",
+   "detail": "Reviewer · round 2 · ✅ Approved",
+   "url": "https://github.com/yousuf64/booking-factory/pull/2#pullrequestreview-6355721914",
+   "tone": "info"
+  },
+  {
+   "at": "2026-12-15T16:42:38Z",
+   "kind": "label",
+   "actor": "github-actions[bot]",
+   "text": "removed factory:stage/review",
+   "tone": "info"
+  }
+ ],
+ "notes": "# #1 · List upcoming bookings\n\n## Decisions\n- `listUpcomingBookings(now)` in `lib/repo/bookings.ts`: `status = \"confirmed\"` and `startsAt > now` (strictly after; a booking starting exactly at `now` is not \"upcoming\"), ordered by `startsAt` asc. No limit.\n- Home page keeps its static heading/intro; the list is an async `UpcomingBookings` server component inside `<Suspense>` that calls `await connection()` before reading (Cache Components; avoids the blocking-prerender error and keeps a static shell).\n- Rows render as a table (Guest, Room, Starts, Ends). Times are formatted server-side in UTC (`en-GB`, medium date + short time) with `<time dateTime>` ISO values, so output doesn't depend on the server's time zone.\n- Empty state text is exactly `No upcoming bookings`.\n- `GET /api/bookings` is unchanged (still `listBookings()`, all bookings).\n\n## Open\n- Times are shown in UTC; showing them in the viewer's local time zone would need a client component or a configured venue time zone.\n- Prisma CLI prints an upgrade notice (7.10.1 → 8.0.0-rc); ignored per rule 8.\n\n## Next\n- Creating and cancelling bookings (out of scope here) can reuse the page section; once cancelling exists, add an e2e test that a cancelled booking disappears from the home page.\n"
+}

@@ -1,0 +1,157 @@
+{
+ "ticket": {
+  "number": 7,
+  "title": "Upcoming booking count per room",
+  "state": "open",
+  "url": "https://github.com/yousuf64/booking-factory/issues/7",
+  "labels": [
+   "factory:approved"
+  ],
+  "pr": {
+   "number": 8,
+   "title": "Upcoming booking count per room (#7)",
+   "state": "open",
+   "merged": false,
+   "headRef": "factory/7",
+   "headSha": "5d378dd2b06af5dd6f8e11dc40e67710b6e363b6",
+   "author": "booking-factory-coder[bot]",
+   "url": "https://github.com/yousuf64/booking-factory/pull/8",
+   "lastReviewState": "APPROVED",
+   "lastReviewBy": "booking-factory-reviewer[bot]"
+  },
+  "updatedAt": "2026-12-15T18:50:54Z",
+  "ciOnHead": {
+   "status": "completed",
+   "conclusion": "success",
+   "url": "https://github.com/yousuf64/booking-factory/actions/runs/49619232520"
+  },
+  "stage": "approved"
+ },
+ "events": [
+  {
+   "at": "2026-12-15T18:43:27Z",
+   "kind": "label",
+   "actor": "yousuf64",
+   "text": "added factory:ready",
+   "tone": "info"
+  },
+  {
+   "at": "2026-12-15T18:43:30Z",
+   "kind": "route",
+   "actor": "router",
+   "text": "→ coder · round 1",
+   "detail": "rule ready_label: ready label added by a person",
+   "url": "https://github.com/yousuf64/booking-factory/actions/runs/49618383942"
+  },
+  {
+   "at": "2026-12-15T18:43:37Z",
+   "kind": "label",
+   "actor": "github-actions[bot]",
+   "text": "removed factory:ready",
+   "tone": "info"
+  },
+  {
+   "at": "2026-12-15T18:43:40Z",
+   "kind": "label",
+   "actor": "github-actions[bot]",
+   "text": "added factory:stage/building",
+   "tone": "info"
+  },
+  {
+   "at": "2026-12-15T18:43:45Z",
+   "kind": "agent",
+   "actor": "coder",
+   "text": "coder round 1: ok",
+   "detail": "fresh session · 30 turns · Added GET /api/rooms/{room}/bookings/count and opened PR #8; typecheck, lint, unit/integration and e2e tests all pass locally. The endpoint returns { room, upcoming }, counting confirmed bookings in the room that start strictly after now; unknown rooms return 0. The room name is checked with a new zod schema in lib/validation/room.ts (trimmed, 1-50 characters) and bad input gets a 400 { error: \"invalid_input\", issues }. One deviation needs a person's decision: the ticket asked to call db.booking.count directly in the route, but that contradicts ADR-002, so the count is in lib/repo/bookings.ts as countUpcomingBookings. This is flagged in the PR and notes. The e2e test inserts rows into e2e.db with better-sqlite3 because the Prisma client can't load in Playwright's runner and there is no create endpoint; a create endpoint or shared seeding helper would remove that (listed under Open). Tests added: unit (room schema), integration (count excludes past, cancelled and other-room bookings; unknown room gives 0), e2e API (room with bookings, room with none, 400 for a 51-character name and for a blank name). Notes are in .factory/notes/7.md.",
+   "url": "/runs/49618435219",
+   "tone": "good"
+  },
+  {
+   "at": "2026-12-15T18:47:23Z",
+   "kind": "commit",
+   "actor": "booking-factory-coder[bot]",
+   "text": "pushed 5d378dd",
+   "detail": "Add upcoming booking count per room endpoint",
+   "url": "https://github.com/yousuf64/booking-factory/commit/5d378dd2b06af5dd6f8e11dc40e67710b6e363b6"
+  },
+  {
+   "at": "2026-12-15T18:47:35Z",
+   "kind": "pr",
+   "actor": "booking-factory-coder[bot]",
+   "text": "opened PR #8",
+   "detail": "Upcoming booking count per room (#7)",
+   "url": "https://github.com/yousuf64/booking-factory/pull/8"
+  },
+  {
+   "at": "2026-12-15T18:48:59Z",
+   "kind": "ci",
+   "actor": "CI",
+   "text": "success on 5d378dd",
+   "url": "https://github.com/yousuf64/booking-factory/actions/runs/49619232520",
+   "tone": "good"
+  },
+  {
+   "at": "2026-12-15T18:49:02Z",
+   "kind": "route",
+   "actor": "router",
+   "text": "→ reviewer · round 1",
+   "detail": "rule ci_green: CI green on a coder commit",
+   "url": "https://github.com/yousuf64/booking-factory/actions/runs/49619503974"
+  },
+  {
+   "at": "2026-12-15T18:49:11Z",
+   "kind": "label",
+   "actor": "github-actions[bot]",
+   "text": "removed factory:stage/building",
+   "tone": "info"
+  },
+  {
+   "at": "2026-12-15T18:49:14Z",
+   "kind": "label",
+   "actor": "github-actions[bot]",
+   "text": "added factory:stage/review",
+   "tone": "info"
+  },
+  {
+   "at": "2026-12-15T18:49:20Z",
+   "kind": "agent",
+   "actor": "reviewer",
+   "text": "reviewer round 1: ok",
+   "detail": "fresh session · 9 turns · Approved PR #8 in round 1 with no blocking findings. The new GET /api/rooms/{room}/bookings/count route returns 200 { room, upcoming }, counting only confirmed bookings in that room that start after now. Unknown rooms return 0. A blank or over-50-character room name returns 400 in the ADR-003 shape, checked by a new zod schema (lib/validation/room.ts). The route calls await connection() before the database read. The ticket asked for db.booking.count directly in the route, which would break ADR-002, so the coder put the count in a small repository function (countUpcomingBookings in lib/repo/bookings.ts) and flagged the deviation in the PR and notes as CLAUDE.md rule 9 requires. I agree with that choice. There are unit, integration and e2e tests, and the e2e tests cover the three cases the ticket asks for. There are no new dependencies and no changes to .github/, .claude/ or .factory/ apart from notes. Two non-blocking notes: the e2e test fills the database with raw SQL, which breaks if the schema or date format changes; and the blank-name e2e test could also check which field the error points to. The review-body temp file .review-body.md is still in the repo root (untracked) because deleting it needed approval, and it should be deleted.",
+   "url": "/runs/49619565961",
+   "tone": "good"
+  },
+  {
+   "at": "2026-12-15T18:50:41Z",
+   "kind": "review",
+   "actor": "booking-factory-reviewer[bot]",
+   "text": "approved on 5d378dd",
+   "detail": "Reviewer · round 1",
+   "url": "https://github.com/yousuf64/booking-factory/pull/8#pullrequestreview-6357972533",
+   "tone": "good"
+  },
+  {
+   "at": "2026-12-15T18:50:45Z",
+   "kind": "route",
+   "actor": "router",
+   "text": "labels: +factory:approved",
+   "detail": "rule reviewer_approved: the reviewer approved; waiting for a person to merge",
+   "url": "https://github.com/yousuf64/booking-factory/actions/runs/49619856647"
+  },
+  {
+   "at": "2026-12-15T18:50:52Z",
+   "kind": "label",
+   "actor": "github-actions[bot]",
+   "text": "removed factory:stage/review",
+   "tone": "info"
+  },
+  {
+   "at": "2026-12-15T18:50:54Z",
+   "kind": "label",
+   "actor": "github-actions[bot]",
+   "text": "added factory:approved",
+   "tone": "info"
+  }
+ ],
+ "notes": "# #7 · Upcoming booking count per room\n\n## Decisions\n\n- **Deviation from the ticket's implementation note, following ADR-002.** The ticket says to call `db.booking.count(...)` straight from the route handler and not to add a repository function. ADR-002 (accepted) and CLAUDE.md rule 2 don't allow routes to import `db`, and the reviewer counts that as a finding. So the count lives in `lib/repo/bookings.ts` as `countUpcomingBookings(room, now = new Date())`. This is flagged in the PR for a person to decide. If the person wants the ticket's version, change the route to import `db`, though that contradicts the ADR.\n- The route is `app/api/rooms/[room]/bookings/count/route.ts`. It uses `await connection()`, then checks the `room` param against `roomParamSchema` (`lib/validation/room.ts`: trim, 1–50 characters, the same rules as `bookingInputSchema.room`). Bad input gets `400 { error: \"invalid_input\", issues }`.\n- \"Upcoming\" means `status = \"confirmed\"` and `startsAt > now` (strictly after). A booking that is already running is not counted.\n- The response echoes the trimmed room name.\n- An empty path segment (`/api/rooms//bookings/count`) doesn't reach the route (Next returns 404), so the \"empty\" 400 case is tested with a blank name (`%20`).\n- E2E seeding: the generated Prisma client is ESM-only and won't load in Playwright's CJS runner, and there is no create endpoint. The e2e spec therefore inserts rows into `e2e.db` with `better-sqlite3`, writing dates the way the adapter does by default (ISO 8601 with `+00:00`).\n\n## Open\n\n- A shared e2e seeding helper, or a POST bookings endpoint, would remove the raw SQL in `tests/e2e/room-booking-count.spec.ts`.\n- Prisma prints a major-version upgrade notice during lint/test. Ignored here (no dependency changes).\n\n## Next\n\n- Wait for review. If a person prefers the ticket's direct-`db` approach over ADR-002, move the count into the route.\n"
+}
