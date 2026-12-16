@@ -136,6 +136,7 @@ Name `factory-run-<thread>-<role>-<run_id>` · `record.json`:
 - `outcome`: `ok` | `stopped` | `skipped` (stale commit or no PR)
 - `failure` (when stopped): `setup` | `blocked` | `no_push` | `no_pr` | `no_review` | `no_questions` | `facts_unavailable` | `guard_violation` | `max_turns` | `error`
 - `report`: the agent's structured output (coder, architect, planner: `outcome` pushed/no_change/blocked, `blocked_reason`, `summary`; spec: the same plus outcome `questions` with a `questions` count; reviewer: `blocking`, `summary`)
+- `report.self_review` (coder and planner; more roles to follow): `{passes, fixed: [...], dismissed: [{finding, why}], open: [...]}`, the role's own fresh-eye review before it handed off.
 - A spec run that reports `questions` must have commented on the brief (else `no_questions`); it ends `ok` and the workflow adds `factory:needs-answers`.
 
 ## Trace (artifact)
@@ -160,6 +161,7 @@ One file per role, `.claude/agents/<role>.md`, usable as a local Claude Code sub
 ## Safety nets
 
 - **Guard hook** (`.factory/hooks/guard.sh`, PreToolUse on Edit/Write): blocks edits to `.github/`, `.claude/`, `.factory/` (except notes) and the dependency files, and any path with `..`. Roles with `write_paths` may only change files under those paths.
+- **Self-review** (coder, planner): before pushing, the role starts a fresh `general-purpose` subagent (its only allowed subagent type: `Agent(general-purpose)`), gives it the source of truth, the changes and how to test, fixes valid findings and dismisses the rest with a reason, at most two passes. The runner sets `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`, so subagents run in the foreground and the role waits for them (parallel subagents still work). A subagent inherits the role's permissions, so the guard hook (which now also sees `Bash`) **blocks any change by a subagent** (a call with `agent_id` set): edits, writes, `git add/commit/push/…`, any `gh pr|issue|api|…`.
 - **Guard check** after every run: the same rules on the branch's diff against `main` (what the PR would change; main's own changes merged into the branch don't count), plus a secret scan. A violation stops the ticket.
 - **Fact check** after every run: the agent's report against GitHub (pushed → head changed and a PR exists; reviewed → a review by the reviewer bot on the requested commit).
 - **Watchdog** (`factory-watchdog.yml`): agent runs that failed or were cancelled without recording themselves → `needs-human`.

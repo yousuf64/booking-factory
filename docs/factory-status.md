@@ -2,7 +2,7 @@
 
 The state of the agentic software factory POC: what's built, what's decided, what's been proven, and what's next. **Update this file at the end of each piece of work.**
 
-_Last updated: 2026-12-16 (#9 delivered to feature PR #25, final pass approved; self-review spike: go)_
+_Last updated: 2026-12-16 (self-review rolled out to coder and planner; #9 feature PR #25 waits for an update and your merge)_
 
 ## In one paragraph
 
@@ -39,7 +39,7 @@ A ticket labeled `factory:ready` is implemented by a **coder** agent, checked by
 | 2 | Slice 2: brief → spec agent (questions to a person) → architect (ADRs, human gate) → planner (tickets) | ✅ Brief #9 → spec, ADR-004..006, plan → tickets #13–#18 (`factory:planned`) |
 | 2c | Console: "your turn" (Needs you list, Board chips, page banner), Briefs lane, brief page with documents and its tickets | ✅ Checked live on #9 |
 | 4a | Hardening group 1, merge/close handling (M6), "update open PRs when `main` moves" | ⬜ Next; before #13–#18 go to the coder |
-| 4b | Self-review | 🟡 Spike done (twice): **go with the simple version**, an instruction paragraph and an ad-hoc `general-purpose` reviewer, plus background tasks off and one guard rule. Rollout next; first run on Actions confirms |
+| 4b | Self-review | 🟡 **Rolled out to the coder and planner** (simple version: instruction paragraph, ad-hoc `general-purpose` reviewer, background tasks off, guard blocks any change by a subagent; run page shows it). First live run on Actions confirms; spec, architect and reviewer later |
 | 4c | Delivery: approach B for 2+ tickets (feature branch, dependency-driven start, factory merges tickets, final pass, one human merge); coder reads the brief's spec; "needs a brief" escape | 🟡 Built and tested locally (30 router cases + 30 regressions, Apply step, base logic on real issues); first live run on #9 next. Fewest-tickets planner rule still to do |
 | 4d | Lights-out track: risk rules, gate modes (`human` → `review` → `notify` → `dark`), agent design review, reconciler, budget caps, notifications, audit view | ⬜ Planned, after 4b and 4c |
 | 4e | Console: agent conversations (transcript view, sessions, nested subagents, links from the timeline) | ⬜ Planned |

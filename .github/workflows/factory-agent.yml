@@ -41,6 +41,9 @@ jobs:
       CI_RUN: ${{ github.event.client_payload.ci_run }}
       ROUTE_RUN: ${{ github.event.client_payload.route_run }}
       REPO: ${{ github.repository }}
+      # Subagents (a role's self-reviewer) always run in the foreground, so a role can't finish,
+      # push or open a PR before its review is back. Parallel subagents still work.
+      CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"
     steps:
       - name: Validate payload
         env:

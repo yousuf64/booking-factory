@@ -82,12 +82,14 @@ export default function RunPage() {
           <section className="card card-pad">
             <h2 className="section-title" style={{ fontSize: 20 }}>What the agent reported</h2>
             {summaryOf(rec) ? <p style={{ margin: 0, lineHeight: 1.55 }}>{summaryOf(rec)}</p> : <div className="empty">No report.</div>}
-            {Object.keys(report).filter((k) => k !== "summary").length > 0 && (
+            {Object.keys(report).filter((k) => k !== "summary" && k !== "self_review").length > 0 && (
               <p className="mono" style={{ fontSize: 12, margin: "10px 0 0" }}>
-                {Object.entries(report).filter(([k]) => k !== "summary").map(([k, v]) => `${k}: ${String(v)}`).join(" · ")}
+                {Object.entries(report).filter(([k]) => k !== "summary" && k !== "self_review").map(([k, v]) => `${k}: ${String(v)}`).join(" · ")}
               </p>
             )}
           </section>
+
+          <SelfReview value={report.self_review} />
 
           <section className="card card-pad">
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", gap: 8 }}>
@@ -137,5 +139,34 @@ export default function RunPage() {
         </section>
       </div>
     </div>
+  );
+}
+
+type SelfReviewReport = { passes?: number; fixed?: string[]; dismissed?: { finding?: string; why?: string }[]; open?: string[] };
+
+/** The role's fresh-eye self-review before it handed off (see the contract's run record). */
+function SelfReview({ value }: { value: unknown }) {
+  if (!value || typeof value !== "object") return null;
+  const sr = value as SelfReviewReport;
+  const fixed = Array.isArray(sr.fixed) ? sr.fixed : [];
+  const dismissed = Array.isArray(sr.dismissed) ? sr.dismissed : [];
+  const open = Array.isArray(sr.open) ? sr.open : [];
+  const list = (title: string, items: React.ReactNode[], bg: string) =>
+    items.length > 0 && (
+      <div style={{ marginTop: 12 }}>
+        <span className="chip" style={{ background: bg }}>{title} · {items.length}</span>
+        <ul style={{ margin: "8px 0 0", paddingLeft: 20, fontSize: 13, lineHeight: 1.5 }}>{items.map((t, i) => <li key={i}>{t}</li>)}</ul>
+      </div>
+    );
+  return (
+    <section className="card card-pad">
+      <h2 className="section-title" style={{ fontSize: 20 }}>Self-review</h2>
+      <p style={{ margin: 0, fontSize: 13 }}>
+        {sr.passes ?? 0} pass{sr.passes === 1 ? "" : "es"} by a fresh reviewer before handing off · {fixed.length} fixed · {dismissed.length} dismissed · {open.length} open
+      </p>
+      {list("Fixed", fixed, "var(--green-soft)")}
+      {list("Dismissed", dismissed.map((d) => <><strong>{d.finding}</strong>: {d.why}</>), "var(--cream)")}
+      {list("Open for a person", open, "var(--pink-soft)")}
+    </section>
   );
 }
