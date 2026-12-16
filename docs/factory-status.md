@@ -2,7 +2,7 @@
 
 The state of the agentic software factory POC: what's built, what's decided, what's been proven, and what's next. **Update this file at the end of each piece of work.**
 
-_Last updated: 2026-12-16 (tickets #3, #5, #7 merged; merge-conflict round done)_
+_Last updated: 2026-12-16 (cheap checks: watchdog and unknown-command reply proven)_
 
 ## In one paragraph
 
@@ -31,7 +31,7 @@ A ticket labeled `factory:ready` is implemented by a **coder** agent, checked by
 | 1b | Orchestrated loop v0 (coder → reviewer chained by the runner) | ✅ Done, then replaced by 1d |
 | 1c | Role config in agent frontmatter, read from `main` only | ✅ Done |
 | 1d | **Approach B:** per-role bot identities, event-driven router, fact check, guard, watchdog, contract v1 | ✅ Live on `main` |
-| 1e | Slice-1 test matrix | 🟡 11 of 16 behaviours proven (see below) |
+| 1e | Slice-1 test matrix | 🟡 13 of 16 behaviours proven (see below) |
 | 1f | Console: Overview, Board, Runs, run detail, ticket timeline; live and demo modes | ✅ Done |
 | H | Hardening groups 1–3 | ⏸ Parked; **group 1 is required before running more tickets**. M1 + H4 done early (needed for a public repo) |
 | P | Make the repo public → free branch protection | ✅ Public; fork PR workflows need approval; `main` protected |
@@ -54,10 +54,10 @@ A ticket labeled `factory:ready` is implemented by a **coder** agent, checked by
 | **Reviewer bot requests changes → coder round 2** | ⬜ | agents haven't produced a blocking finding yet |
 | **CI red on a coder commit → CI-fix run (max 2)** | ⬜ | |
 | **Round-3 limit → `needs-human`** | ⬜ | |
-| **Watchdog flags a run that died early** | ⬜ | |
+| Watchdog flags a run that died early | ✅ | Ticket #1, runs started by hand. **Normal cancel** during `npm ci` (`49709247523`): the run's `always()` steps still ran, so it flagged and recorded itself (`error`) and the watchdog correctly did nothing. **Force-cancel** (`49709460042`, like a lost runner): no record, and the watchdog flagged #1 itself. |
 | Merge conflicts between factory PRs, fixed by the coder | ✅ | **Semantic** conflict: after #4 merged, #6 merged *cleanly* but broke `main` (found locally; now blocked by "require up to date"); `/code merge main…` → coder fixed `cancel-booking.test.ts`. **Git** conflict: #8 after #6 merged; `/code` → coder resolved it (`67bfd83`). Both re-reviewed on up-to-date code, then merged by a person. |
 | Permission check (M1) on real runs | ✅ | `/code` on PRs #6 and #8 passed the write-permission lookup with the workflow token |
-| Unknown slash command gets a reply | 🟡 Built, tested locally | `/coder` was silently skipped on #8 → router now replies on factory tickets (`0b4a132`); not yet seen on a real comment |
+| Unknown slash command gets a reply | ✅ | `/foo` on PR #2 → "`/foo` isn't a factory command…", no agent run. The first two tries failed to post: commenting on a PR needs `pull-requests: write` (GraphQL and REST alike), fixed in `0206d20`. |
 
 ## Decisions log
 
@@ -78,6 +78,7 @@ A ticket labeled `factory:ready` is implemented by a **coder** agent, checked by
 | 2026-12-16 | **Branch protection on `main`**: PR required, 1 approval from someone with write access (bots' approvals don't count), stale approvals dismissed, last-push approval, CI `checks` + `e2e` required and branch up to date, no force push/deletion; **not enforced for admins** | Bots can't push to or merge into `main`; closes the stale-CI gap; admin (the user) keeps an emergency path |
 | 2026-12-16 | Guard check compares the branch's **diff against `main`**, not before/after the run | Merging `main` into a branch brought in `main`'s own workflow changes and falsely flagged two coder runs (#5 r2, #7 r1) |
 | 2026-12-16 | Router **replies** when a slash command on a factory ticket isn't one (`/coder` → "isn't a factory command"); no suggestions | A typo shouldn't fail silently; kept simple on purpose |
+| 2026-12-16 | Router gets **`pull-requests: write`** | Needed to reply on PRs; safe because workflow tokens may not approve PRs in this repo (checked) and router code is read from `main` only |
 | 2026-12-16 | **Make the repo public** to get branch protection without GitHub Pro; first fix M1 (write permission for person-driven actions) and H4 (ignore fork PRs), and scan for secrets | Public exposes reviews/forks to anyone; secrets scan of git history, 41 artifacts, 68 run logs: clean |
 
 ## Open items
@@ -85,12 +86,13 @@ A ticket labeled `factory:ready` is implemented by a **coder** agent, checked by
 - **Merged tickets keep their factory labels** (#3, #5, #7 closed but still `factory:approved`): no merge/close handling yet (hardening M6). Set `factory:done` and clear stage labels on merge.
 - **Every push to `main` makes open factory PRs out of date** (required by branch protection, which is right). Bringing them up to date is manual (*Update branch* or `/code merge main…`); a router rule that updates open factory PRs when `main` moves would remove this churn.
 - **Merging needs a person's approval** on top of the reviewer bot's: `factory:approved` = reviewer bot approved, your turn to review, approve and merge.
-- **PR #2** (ticket #1, from the old orchestrated model) is still open: merge or close it.
+- **PR #2** (ticket #1, from the old orchestrated model) is still open: merge or close it. It now also carries the check comments and three test runs.
+- A reviewer sent to a commit it already reviewed (only possible via `/review`) may report without submitting a review, which is flagged as `no_review`. Seen during the watchdog check; harmless, but `/review` on an unchanged commit should probably be a no-op.
 - **Compound Bash commands** are denied by the coder's allow list and waste turns (seen in the console).
 - Console: `npm run dev` hasn't been tried outside the preview sandbox; first live load of a ticket timeline takes ~10–15 s.
 
 ## Next
 
 1. Hardening group 1 (tool narrowing, reviewer isolation, guard as a required CI job, `needs-human` as a real stop), plus merge/close handling (M6) and the "update open PRs when `main` moves" rule.
-2. Finish the slice-1 test matrix on the hardened factory: reviewer-bot changes, CI-fix, round limit, watchdog.
+2. Remaining matrix: reviewer-bot changes (write a ticket with a deliberate gap), CI-fix (when it happens). Round limit stays covered by the stubbed router tests.
 3. Slice 2: spec → architect → planner.
