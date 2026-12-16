@@ -2,7 +2,7 @@
 
 The state of the agentic software factory POC: what's built, what's decided, what's been proven, and what's next. **Update this file at the end of each piece of work.**
 
-_Last updated: 2026-12-16 (post-merge red live; Crew slice 1 in progress)_
+_Last updated: 2026-12-16 (post-merge red and Crew slice 1 live: Gardener, Release scribe, Crew tab)_
 
 ## In one paragraph
 
@@ -44,7 +44,7 @@ A ticket labeled `factory:ready` is implemented by a **coder** agent, checked by
 | 4d | Lights-out track: risk rules, gate modes (`human` → `review` → `notify` → `dark`), agent design review, reconciler, budget caps, notifications, audit view | ⬜ Planned, after 4b and 4c |
 | 4e | Console: agent conversations (transcript view, sessions, nested subagents, links from the timeline) | ⬜ Planned |
 | 5a | **Post-merge red** (replaces the planned "CI doctor" crew agent): CI red on `main` or `feature/*` after a merge → rerun once → flake issue, or a CI-fix issue for the coder whose ticket broke it | ✅ Live drill passed end to end (see below) |
-| 5b | **Crew** slice 1: standing agents on a schedule that file work (Gardener, Release scribe), shared crew workflow and config, Crew tab in the console | 🟡 In progress |
+| 5b | **Crew** slice 1: standing agents on a schedule that file work (Gardener, Release scribe), shared crew workflow and config, Crew tab in the console | ✅ Both ran live (see below). Next: Security (needs CodeQL), dependency upgrader, prod watcher (needs an environment) |
 | R2 | Review round 2: four parallel subagent reviews (router, runner + guard, roles, console), 51 findings, the severe ones verified | 📝 Noted in [`factory-hardening.md`](factory-hardening.md#review-round-2-2026-12-16-four-parallel-subagent-reviews): 9 security fixes first (R2-1…R2-9), then stalls and wrong outcomes |
 
 ## Test matrix (slice 1, on real tickets)
@@ -293,6 +293,21 @@ Rules in the contract (*Post-merge red*). Router: 13 new cases (55 in the approa
 
 Drill issues #29, #30, #32, #33 closed and their branches deleted. The slice-1 **CI-fix** path (red CI on a coder's own PR) is still unproven live: the fix PR was green first time.
 
+### Crew slice 1: results (2026-12-16)
+
+`factory-crew.yml` (nightly Gardener 02:00 UTC, weekly scribe Fri 16:00 UTC, or by hand) → home issue → `factory-agent.yml`. Filing step checked locally against a recording `gh` (limit 3, a key filed before is skipped, a bad key dropped, log on the home issue).
+
+| Behaviour | Status | Evidence |
+|---|---|---|
+| Manual start → home issue opened → agent dispatched on it | ✅ | Gardener home #37, scribe home #38 |
+| Gardener: read-only sweep, self-review, findings filed by the workflow (not the agent) | ✅ | 1 finding → #39 "README setup step copies a .env.example that doesn't exist" (true: `README.md:13`; the file is only in `tools/console/`). It checked and dropped a false lead (`prisma7.config.ts`), and knew brief #9's work is on `feature/9`, not drift |
+| Run log on the home issue (summary, filed, duplicates, over the limit, PR) | ✅ | #37, #38 |
+| Scribe: release notes from merged PRs, one PR for a person | ✅ | PR #40 `docs/releases/2026-12-16.md`: #4, #6, #8 covered in plain words, design PRs and `feature/9` left out, operator notes from the PRs |
+| Scribe stays inside `docs/releases/` | ✅ (guard) | the guard blocked writing its PR body to `/tmp`; it put it in `docs/releases/.pr-body.md` uncommitted instead. Instruction fixed: body as an argument |
+| Crew issues on the Board ("Proposed" column, crew chip), home issues kept off the Board; Crew tab (cards from the config, last run, filed this week, open PR as "Review", CI watch as a router rule, feed) | ✅ | console, live data |
+| Nightly/weekly schedule fires | ⬜ | first scheduled run tonight 02:00 UTC |
+| Limits across runs: the scribe skips while its PR is open; no key filed twice | ✅ Local / ⬜ live | next runs |
+
 ## Decisions log
 
 | Date | Decision | Why |
@@ -333,6 +348,7 @@ Drill issues #29, #30, #32, #33 closed and their branches deleted. The slice-1 *
 | 2026-12-16 | Router gets **`pull-requests: write`** | Needed to reply on PRs; safe because workflow tokens may not approve PRs in this repo (checked) and router code is read from `main` only |
 | 2026-12-16 | **No CI doctor agent: the coder whose ticket broke a branch fixes it** (post-merge red, a router rule). Flake vs break is decided by rerunning the failed jobs once; the culprit is the PR whose merge commit went red | The user's idea; on PRs the coder already fixes CI, so the only gap was after a merge. Fixed rules are cheaper and more predictable than an agent reading logs, and the author has the context |
 | 2026-12-16 | **Crew slice 1: Gardener (Observe) + Release scribe (Propose)**; crew agents have read-only tools and return findings, the crew workflow files the issues (limits, de-duplication); each crew agent has a home issue as its thread; crew issues need a person's `factory:ready` | Proves both autonomy levels; keeps "agents never set labels or decide transitions"; reuses runner, sessions and console. Security waits for CodeQL (a setting), the prod watcher for an environment |
+| 2026-12-16 | **Crew identity: the designer app**; crew runs start fresh (no session); the CI doctor of the mockup is the router's **CI watch** (post-merge red), shown with the crew | PRs made with the workflow token don't trigger CI; a person can approve a bot's PR; findings are de-duplicated by key, so memory isn't needed |
 | 2026-12-16 | **Make the repo public** to get branch protection without GitHub Pro; first fix M1 (write permission for person-driven actions) and H4 (ignore fork PRs), and scan for secrets | Public exposes reviews/forks to anyone; secrets scan of git history, 41 artifacts, 68 run logs: clean |
 
 ## Open items

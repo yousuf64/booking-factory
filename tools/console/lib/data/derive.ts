@@ -14,6 +14,35 @@ export function threadOfBranch(branch: string | null | undefined): number | null
   return m ? Number(m[1]) : null;
 }
 
+/** Who filed an issue: a crew agent's marker, or the router's CI watch (flakes, CI fixes). */
+export function crewOfBody(body: string | null | undefined): string | undefined {
+  const m = /<!-- factory-crew: ([a-z]+)\//.exec(body ?? "");
+  if (m) return m[1];
+  if (/<!-- factory-ci-(flake|red|fix):/.test(body ?? "")) return "ci";
+  return undefined;
+}
+
+/**
+ * The crew section of .factory/config.yml: two levels of keys with plain scalar values. A
+ * small reader on purpose (no YAML dependency); anything it can't read is left out.
+ */
+export function parseCrewConfig(yml: string): Record<string, Record<string, string>> {
+  const out: Record<string, Record<string, string>> = {};
+  let inCrew = false;
+  let role = "";
+  for (const raw of yml.split("\n")) {
+    const line = raw.replace(/\s+#.*$/, "").replace(/\s+$/, "");
+    if (!line.trim()) continue;
+    if (/^\S/.test(line)) { inCrew = line === "crew:"; role = ""; continue; }
+    if (!inCrew) continue;
+    const m2 = /^ {2}([a-z][\w-]*):$/.exec(line);
+    if (m2) { role = m2[1]; out[role] = {}; continue; }
+    const m4 = /^ {4}([a-z][\w-]*):\s*(.*)$/.exec(line);
+    if (m4 && role) out[role][m4[1]] = m4[2].replace(/^["']|["']$/g, "");
+  }
+  return out;
+}
+
 export const isFeatureBranch = (ref: string | undefined) => /^feature\/\d+$/.test(ref ?? "");
 
 /** Tickets created from a merged plan carry this marker (see plan-tickets.sh). */
@@ -63,11 +92,13 @@ export function stageOf(input: {
   if (has("factory:stage/review")) return "review";
   if (has("factory:stage/building")) return pr?.lastReviewState === "CHANGES_REQUESTED" ? "changes" : "building";
   if (has("factory:ready")) return "ready";
+  if (has("factory:crew") && !pr) return "proposed";
   if (has("factory:planned")) return "planned";
   return "other";
 }
 
 export const STAGES: { stage: Stage; label: string; needsPerson?: boolean }[] = [
+  { stage: "proposed", label: "Proposed" },
   { stage: "planned", label: "Planned" },
   { stage: "ready", label: "Ready" },
   { stage: "building", label: "Building" },

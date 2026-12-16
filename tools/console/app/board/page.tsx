@@ -18,6 +18,7 @@ function Card({ t, all }: { t: Ticket; all: Ticket[] }) {
       <span style={{ fontWeight: 700, lineHeight: 1.3 }}>{t.title}</span>
       <span style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
         {turn && turn.kind !== "needs_human" && <TurnChip turn={turn} />}
+        {t.crew && <span className="chip" style={{ background: "var(--white)" }}>{t.crew === "ci" ? "CI watch" : `crew · ${t.crew}`}</span>}
         {t.activeRun && <span className="chip" style={{ background: "var(--blue)", color: "var(--white)" }}>{t.activeRun.title.split(" · ")[0]} running</span>}
         {!isBrief(t) && t.ciOnHead && (
           <span className="chip" style={{ background: t.ciOnHead.conclusion === "success" ? "var(--green-soft)" : t.ciOnHead.conclusion === "failure" ? "var(--pink-soft)" : "var(--white)" }}>
