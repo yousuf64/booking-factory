@@ -276,17 +276,18 @@ jobs:
             FILES=$(gh api "repos/$REPO/compare/main...$HEAD" --jq '[.files[].filename] | join(" ")')
             gh api "repos/$REPO/compare/main...$HEAD" --jq '[.files[] | .patch // ""] | join("\n")' > "$RUNNER_TEMP/patch.txt"
           fi
-          # Files this run's own commits changed: its non-merge commits since the head before the
-          # run (the whole branch when the run created it). Roles with write_paths are judged on
-          # these, since a design branch also holds earlier stages' work and merges from main.
+          # Files this run's own commits changed: non-merge commits that are on the branch but not
+          # on main, and weren't on the branch before the run. Roles with write_paths are judged
+          # on these, since a design branch also holds earlier stages' work, and merging main
+          # brings in main's own (non-merge) commits.
           RUN_FILES=""
           if [ -n "$HEAD" ] && [ "$HEAD" != "$HEAD_BEFORE" ]; then
-            if [ -z "$HEAD_BEFORE" ]; then RUN_FILES="$FILES"
-            else
-              for c in $(gh api "repos/$REPO/compare/$HEAD_BEFORE...$HEAD" --jq '.commits[] | select(.parents | length == 1) | .sha'); do
-                RUN_FILES="$RUN_FILES $(gh api "repos/$REPO/commits/$c" --jq '[.files[].filename] | join(" ")')"
-              done
-            fi
+            OLD=""
+            [ -n "$HEAD_BEFORE" ] && OLD=$(gh api "repos/$REPO/compare/main...$HEAD_BEFORE" --jq '[.commits[].sha] | join(" ")')
+            for c in $(gh api "repos/$REPO/compare/main...$HEAD" --jq '.commits[] | select(.parents | length == 1) | .sha'); do
+              case " $OLD " in *" $c "*) continue ;; esac
+              RUN_FILES="$RUN_FILES $(gh api "repos/$REPO/commits/$c" --jq '[.files[].filename] | join(" ")')"
+            done
           fi
           RUN_FILES=$(tr ' ' '\n' <<<"$RUN_FILES" | grep -v '^$' | sort -u | paste -sd ' ' - || true)
           { echo "pr=${PR:-0}"; echo "head=$HEAD"; echo "review=$REVIEW"; echo "commented=$COMMENTED"; echo "comment_url=$COMMENT_URL"; echo "files=$FILES"; echo "run_files=$RUN_FILES"; } >> "$GITHUB_OUTPUT"
