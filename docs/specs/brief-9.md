@@ -121,3 +121,43 @@ Asked on the brief (round 1):
 5. Cancelling a series: only future confirmed occurrences, `409 already_cancelled` if none are left, single occurrences through the existing cancel endpoint?
 
 Answer: "defaults are fine" (all defaults accepted).
+
+## Architecture
+
+### Data model (ADR-004)
+- New `Series` model: `id`, `guestName`, `room`, `timeZone`, `frequency` (string: `weekdays` | `weekly` | `biweekly`), `until String?` (`YYYY-MM-DD`), `count Int?`, `createdAt`, `bookings Booking[]`. It has no status column.
+- `Booking` gets `seriesId Int?`, a relation to `Series` and `@@index([seriesId])`. The change is additive: existing rows get `null`. Apply it with `prisma db push` (the repo has no migrations) and then `npx prisma generate`.
+- Each occurrence is stored as an ordinary `Booking` row. Nothing changes in `listBookings`, `countUpcomingBookings` or `cancelBooking`. R9 and R10 hold because the rows include `seriesId`.
+
+### Modules
+| Path | New / changed | What |
+|---|---|---|
+| `lib/recurrence.ts` | new | Pure functions `isValidTimeZone` and `expandSeries`, using only `Intl`. The DST algorithm and the limit issue paths are fixed in ADR-005. |
+| `lib/validation/booking.ts` | changed | Exports the shared booking fields and the time-check function so the series schema can reuse them. `bookingInputSchema` behaves exactly as before. |
+| `lib/validation/series.ts` | new | `seriesInputSchema` handles field rules, exactly one of `until`/`count`, and `expandSeries` in `superRefine`. Its output includes `occurrences`. Also `seriesIdParamsSchema`, with the same rules as `bookingIdParamsSchema`. |
+| `lib/repo/bookings.ts` | changed | Exports the shared overlap `where` helper (ADR-006). `createBooking` uses it, and its behaviour doesn't change. |
+| `lib/repo/series.ts` | new | `createSeries`, `getSeries` and `cancelSeries(id, now)`, each in one `db.$transaction` (ADR-006). |
+
+### Routes (each calls `await connection()` first and copies `app/api/bookings/route.ts`)
+| Route | File | Responses |
+|---|---|---|
+| `POST /api/series` | `app/api/series/route.ts` | `201` `{ series, bookings }` + `Location` · `400` invalid_input · `409` `{ error: "overlap", conflicts }` |
+| `GET /api/series/{id}` | `app/api/series/[id]/route.ts` | `200` `{ series, bookings }` · `400` · `404` not_found |
+| `POST /api/series/{id}/cancel` | `app/api/series/[id]/cancel/route.ts` | `200` `{ series, cancelled }` · `400` · `404` · `409` already_cancelled |
+
+`series` in a response always has exactly `id, guestName, room, timeZone, frequency, until, count`. No pages change: the spec has no UI.
+
+### ADRs that apply
+- New: **ADR-004** (Series and materialised occurrence rows), **ADR-005** (recurrence expansion with `Intl`, called from zod, no new dependency), **ADR-006** (series writes in one transaction, one shared overlap rule).
+- Existing: ADR-001 (`connection()`, Prisma + SQLite), ADR-002 (only `lib/repo/` touches the database; `lib/recurrence.ts` is pure and doesn't touch it), ADR-003 (every 400 comes from a zod schema in the `{ error: "invalid_input", issues }` shape).
+- No ADR is superseded.
+
+### Sequencing for the planner
+1. **Schema first:** the `Series` model and `Booking.seriesId`. Check that the existing tests still pass and that `GET /api/bookings` shows `seriesId: null`.
+2. **`lib/recurrence.ts` + unit tests.** It's pure, so it can run in parallel with step 1.
+3. **`seriesInputSchema` / `seriesIdParamsSchema`**, after step 2. This step includes the shared-fields refactor of `booking.ts`.
+4. **`createSeries` + `POST /api/series`**, after steps 1 and 3. This step includes the shared overlap helper in `bookings.ts`.
+5. **`getSeries` + `GET /api/series/{id}`**, after step 4 (it needs a way to create series in tests).
+6. **`cancelSeries` + `POST /api/series/{id}/cancel`**, after step 4, and can run in parallel with step 5. The integration tests cover R10–R12 and examples 14, 15 and 17 with a pinned `now`.
+
+Notes for every ticket: integration tests that clean the database must delete `Booking` before `Series` (foreign key). Tests pin dates in 2027 and pass `now` explicitly where it matters. Each API ticket adds an e2e spec in `tests/e2e/`, following `bookings-api.spec.ts`.
