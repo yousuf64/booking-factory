@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
-import { countUpcomingBookings, createBooking, listBookings } from "@/lib/repo/bookings";
-import { createSeries } from "@/lib/repo/series";
+import { cancelBooking, countUpcomingBookings, createBooking, listBookings } from "@/lib/repo/bookings";
+import { createSeries, getSeries } from "@/lib/repo/series";
 import { seriesInputSchema } from "@/lib/validation/series";
 
 // Builds a validated series input (with its expanded occurrences) through the real schema.
@@ -193,5 +193,48 @@ describe("createSeries", () => {
     const listed = await listBookings();
     expect(listed.map((b) => b.seriesId)).toEqual([1, 2, 3, 4].map(() => created.series.id));
     expect(await countUpcomingBookings("A", new Date("2027-01-01T00:00:00Z"))).toBe(4);
+  });
+});
+
+describe("getSeries", () => {
+  beforeEach(async () => {
+    await db.booking.deleteMany();
+    await db.series.deleteMany();
+  });
+
+  // R8.
+  it("returns the series and all of its bookings ordered by startsAt, cancelled ones included", async () => {
+    const created = await createSeries(seriesInput());
+    if (!created.ok) throw new Error("series should succeed");
+    // Another series in another room must not leak in.
+    const other = await createSeries(seriesInput({ room: "B" }));
+    if (!other.ok) throw new Error("other series should succeed");
+
+    const second = created.bookings[1];
+    const cancelled = await cancelBooking(second.id);
+    expect(cancelled.ok).toBe(true);
+
+    const result = await getSeries(created.series.id);
+
+    expect(result).not.toBeNull();
+    if (!result) return;
+    expect(result.series).toEqual(created.series);
+    expect(Object.keys(result.series).sort()).toEqual(
+      ["count", "frequency", "guestName", "id", "room", "timeZone", "until"],
+    );
+    expect(result.bookings.map((b) => iso(b.startsAt))).toEqual(
+      MONDAYS.map((d) => `${d}T09:00:00.000Z`),
+    );
+    expect(result.bookings.map((b) => b.status)).toEqual([
+      "confirmed",
+      "cancelled",
+      "confirmed",
+      "confirmed",
+    ]);
+    for (const b of result.bookings) expect(b.seriesId).toBe(created.series.id);
+  });
+
+  it("returns null for an unknown id", async () => {
+    expect(await getSeries(999999)).toBeNull();
   });
 });
