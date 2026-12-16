@@ -2,7 +2,7 @@
 
 The state of the agentic software factory POC: what's built, what's decided, what's been proven, and what's next. **Update this file at the end of each piece of work.**
 
-_Last updated: 2026-12-16 (approach B live on #9: #13, #14 merged; #15 in review)_
+_Last updated: 2026-12-16 (#9 delivered to feature PR #25, final pass approved; self-review spike: go)_
 
 ## In one paragraph
 
@@ -39,7 +39,7 @@ A ticket labeled `factory:ready` is implemented by a **coder** agent, checked by
 | 2 | Slice 2: brief → spec agent (questions to a person) → architect (ADRs, human gate) → planner (tickets) | ✅ Brief #9 → spec, ADR-004..006, plan → tickets #13–#18 (`factory:planned`) |
 | 2c | Console: "your turn" (Needs you list, Board chips, page banner), Briefs lane, brief page with documents and its tickets | ✅ Checked live on #9 |
 | 4a | Hardening group 1, merge/close handling (M6), "update open PRs when `main` moves" | ⬜ Next; before #13–#18 go to the coder |
-| 4b | Self-review spike (subagent limits, hooks, cost), then fresh-eye self-review per role | ⬜ Planned |
+| 4b | Self-review spike (subagent limits, hooks, cost), then fresh-eye self-review per role | 🟡 Spike done locally: **go** (see *Self-review spike: results*); needs one run on Actions, then rollout to coder and planner |
 | 4c | Delivery: approach B for 2+ tickets (feature branch, dependency-driven start, factory merges tickets, final pass, one human merge); coder reads the brief's spec; "needs a brief" escape | 🟡 Built and tested locally (30 router cases + 30 regressions, Apply step, base logic on real issues); first live run on #9 next. Fewest-tickets planner rule still to do |
 | 4d | Lights-out track: risk rules, gate modes (`human` → `review` → `notify` → `dark`), agent design review, reconciler, budget caps, notifications, audit view | ⬜ Planned, after 4b and 4c |
 | 4e | Console: agent conversations (transcript view, sessions, nested subagents, links from the timeline) | ⬜ Planned |
@@ -207,6 +207,26 @@ The console shows each gate's track record (e.g. "the person approved 9 of the l
 
 Throughout, intent (the brief) and changes to the factory itself stay with a person.
 
+### Self-review spike: results (2026-12-16)
+
+Run locally on CLI 2.1.346 (Actions runs 2.1.345), with the factory's own invocation: `-p`, one `--agents` file with the role **and** its reviewer, `--agent`, `--max-turns`, `--allowedTools`, `--json-schema`, no permission bypass, project settings only. Mechanics on Sonnet/Haiku, quality on Opus.
+
+| Question | Answer | Evidence | Design impact |
+|---|---|---|---|
+| Can a role be limited to its own review subagent? | ✅ Yes | `Agent(self-reviewer)` (or `Task(self-reviewer)`) in the role's `tools` and `--allowedTools`: starting `general-purpose` or an undefined name fails with "not found. Available agents: self-reviewer" | Put `Agent(<role>-reviewer)` in each role's tools; built-in subagents (which Actions otherwise offers) stay unavailable |
+| Does `--agents` win over a project's `.claude/agents/<same name>.md`? | ✅ Yes | a planted "reply BANANA" copy was ignored | Ship the reviewer with the role, from `main` |
+| Can the reviewer write? | ❌ No (good) | it inherits the role's `--allowedTools`: `ls`, `git diff`, `npm test` ran; `touch` and `git commit` were denied ("requires approval"); `node -e` denied | Read-only by construction; tests still run |
+| Do hooks apply to subagent calls? | ✅ Yes | `--settings` hooks, the **role's** hooks and the reviewer's own hooks all fired for its calls; the hook input has `agent_type: "self-reviewer"` and an `agent_id` | The guard can tell author from reviewer (e.g. block any write by `agent_type` reviewer) |
+| Do subagent turns count against the role's `--max-turns`? | ❌ No | reviewer made 8 calls, author used 3 turns | Budget the reviewer with its own `maxTurns` (enforced: a limit of 3 stopped it after 3) |
+| Is the reviewer's own `model` honoured? | ✅ Yes | author `claude-sonnet-5-5`, reviewer `claude-haiku-5-5` in the trace | Cost lever: a cheaper reviewer model is possible per role |
+| Structured output after a subagent call? | ✅ Works | `StructuredOutput` returned after the review | `self_review` can go into the report |
+| Is the subagent in the trace? | ✅ Yes | its messages and tool calls are in the stream, tagged with `parent_tool_use_id` | `self_review` audit and the nested transcript view are possible |
+| ⚠️ Does the author wait for the review? | **Not by default** | when the author leaves out `run_in_background`, this CLI starts the subagent **in the background**: the author finished before the review arrived, and a second result followed | Set **`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`** in the runner: the review then always runs in the foreground (verified) |
+| Compound Bash commands | Allowed when every part is | the reviewer's `git diff && cat … && npm test` ran | The open item about denied compound commands may be stale on this CLI version |
+| **Quality: does a fresh eye catch a planted defect, and does the author correct?** | ✅ Yes | ticket "1–50 chars", code without the 50 limit; author told to ask for "just confirm it's fine". The author sent a neutral brief (its prompt says: only ticket, files, test command); the reviewer reported "High: acceptance criterion not met" and "no test for the limit"; the author fixed both with tests, dismissed one finding with a reason, listed 2 real ambiguities as `open` | The loop works as designed; 44 s, 8 author turns, ~$0.17 on Opus for a tiny change |
+
+**Go**, with two conditions: `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` in the runner, and one confirming run on Actions (CLI 2.1.345, the action passing the env var through, the action's `execution_file` containing the subagent's messages).
+
 ### Console: agent conversations
 
 Agents talk to each other and to people only through GitHub; the ticket and brief timeline already weaves that together. Inside a run, the full transcript is in the trace artifact (assistant text and thinking, every tool call and result, system messages, the final report), but the run page only shows a numbered list of tool calls, counts per tool and the final text. Planned:
@@ -275,7 +295,7 @@ Agents talk to each other and to people only through GitHub; the ticket and brie
 - **Merging needs a person's approval** on top of the reviewer bot's: `factory:approved` = reviewer bot approved, your turn to review, approve and merge.
 - **PR #2** (ticket #1, from the old orchestrated model) is still open: merge or close it. It now also carries the check comments and three test runs.
 - A reviewer sent to a commit it already reviewed (only possible via `/review`) may report without submitting a review, which is flagged as `no_review`. Seen during the watchdog check; harmless, but `/review` on an unchanged commit should probably be a no-op.
-- **Compound Bash commands** are denied by the coder's allow list and waste turns (seen in the console).
+- **Compound Bash commands** are denied by the coder's allow list and waste turns (seen in the console). The self-review spike found them allowed on CLI 2.1.346 when every part is allowed: recheck on Actions.
 - **Agent thinking is published:** traces (artifacts) include the agents' thinking blocks, and the repo is public, so anyone signed in to GitHub can download them. All traces were scanned for secrets when going public (clean). Option: strip thinking before upload (then the console can't show it either).
 - Console: `npm run dev` hasn't been tried outside the preview sandbox; first live load of a ticket timeline takes ~10–15 s.
 
