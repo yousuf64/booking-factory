@@ -82,6 +82,20 @@ export async function createSeries(input: SeriesInput): Promise<CreateSeriesResu
   });
 }
 
+export type SeriesWithBookings = { series: Series; bookings: Booking[] };
+
+// A series plus all of its occurrences (any status) ordered by startsAt, or null (spec R8).
+// One query, so the series and its bookings are read consistently.
+export async function getSeries(id: number): Promise<SeriesWithBookings | null> {
+  const row = await db.series.findUnique({
+    where: { id },
+    select: { ...seriesSelect, bookings: { orderBy: { startsAt: "asc" } } },
+  });
+  if (!row) return null;
+  const { bookings, ...series } = row;
+  return { series, bookings };
+}
+
 export type CancelSeriesResult =
   | { ok: true; series: Series; cancelled: Booking[] }
   | { ok: false; error: "not_found" | "already_cancelled" };
