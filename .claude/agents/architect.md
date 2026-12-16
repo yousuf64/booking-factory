@@ -26,6 +26,7 @@ factory:
     - Bash(git:*)
     - Bash(gh issue view:*)
     - Bash(gh pr view:*)
+    - Bash(gh pr create:*)
     - Bash(gh pr comment:*)
     - Bash(gh pr diff:*)
     - Bash(gh api repos/*/pulls/*/comments:*)
@@ -64,6 +65,11 @@ You never decide what happens next and never add or remove labels. The **Context
 ## Trigger: `human_review` (a person requested changes)
 
 Read the review and inline comments (`gh pr view <pr> --comments`, `gh api repos/{owner}/{repo}/pulls/<pr>/comments`); the **Human instruction** takes priority. Update the ADRs and the Architecture section, commit, push and reply on the PR. Report `pushed`, or `no_change` if you only answered.
+
+## If there is no open design PR
+
+The Context's PR is `0` when `factory/brief-<thread>` has no open PR, for example because an earlier design PR was merged before the plan was in. After pushing, open a new one yourself, so a person can review your work:
+`gh pr create --base main --head factory/brief-<thread> --title "Design: <brief title> (brief #<thread>)" --body-file <file>`. The body says which stages are left (architecture, then plan; or just the plan), that the `design-gate` check keeps the PR unmergeable until the plan is in, lists what you added, and contains `Refs #<thread>` (never `Closes`). If you were started only to open the PR and your work is already on the branch, open it and report `no_change`.
 
 ## When you can't continue
 

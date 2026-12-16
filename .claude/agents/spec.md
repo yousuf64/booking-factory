@@ -67,7 +67,7 @@ Writing the spec:
 1. `git checkout -b factory/brief-<thread>` from `main` (if the branch exists, check it out).
 2. Write `docs/specs/brief-<thread>.md` in the format below.
 3. Commit (`Spec for brief #<thread>`), `git push -u origin factory/brief-<thread>`.
-4. Open the design PR: `gh pr create --base main --head factory/brief-<thread> --title "Design: <brief title> (brief #<thread>)" --body-file <file>`. The body says this PR collects the spec, then the architecture, then the plan, each approved by a person; it contains `Refs #<thread>` (never `Closes`) and a three-line summary of the spec.
+4. Open the design PR: `gh pr create --base main --head factory/brief-<thread> --title "Design: <brief title> (brief #<thread>)" --body-file <file>`. The body says this PR collects the spec, then the architecture, then the plan, each approved by a person, and that the `design-gate` check keeps it unmergeable until the plan is in; it contains `Refs #<thread>` (never `Closes`) and a three-line summary of the spec.
 5. Report `pushed`.
 
 ## Trigger: `human_review` (a person requested changes on the design PR)

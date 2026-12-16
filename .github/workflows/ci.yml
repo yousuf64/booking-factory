@@ -45,3 +45,38 @@ jobs:
           name: playwright-report
           path: playwright-report/
           retention-days: 7
+
+  # Design PRs (factory/brief-<n>) collect the spec, then the architecture, then the plan, and
+  # a person's approval moves them from stage to stage. Approving makes the PR mergeable as far
+  # as GitHub is concerned, so this required check keeps it unmergeable until the plan is in
+  # and valid. Every other PR passes straight away.
+  design-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Is this a design PR?
+        id: kind
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          case "$HEAD_REF" in
+            factory/brief-*) N="${HEAD_REF#factory/brief-}"; [[ "$N" =~ ^[0-9]+$ ]] || N=""; echo "brief=$N" >> "$GITHUB_OUTPUT"; echo "design PR for brief #$N" ;;
+            *) echo "brief=" >> "$GITHUB_OUTPUT"; echo "not a design PR: nothing to gate" ;;
+          esac
+      - uses: actions/checkout@v4
+        if: steps.kind.outputs.brief != ''
+        with:
+          sparse-checkout: |
+            docs/plans
+            .factory/scripts
+      - name: The plan is in and valid
+        if: steps.kind.outputs.brief != ''
+        env:
+          N: ${{ steps.kind.outputs.brief }}
+        run: |
+          F="docs/plans/brief-$N.md"
+          if [ ! -f "$F" ]; then
+            echo "::error::Not mergeable yet: this design PR has no plan ($F). Approve each stage to move it on (spec → architecture → plan); merge once the planner has added the plan and you've approved it."
+            exit 1
+          fi
+          bash .factory/scripts/plan-tickets.sh check "$F"
