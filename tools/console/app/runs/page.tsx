@@ -80,7 +80,7 @@ export default function Runs() {
                 aria-pressed={role === r}
                 onClick={() => setRole(r)}
                 className="mono"
-                style={{ minHeight: 36, padding: "0 12px", border: "2px solid var(--ink)", fontWeight: 700, fontSize: 12, cursor: "pointer", background: role === r ? (ROLE_COLORS[r] ?? "var(--yellow)") : "var(--white)", boxShadow: role === r ? "3px 3px 0 var(--ink)" : "none" }}
+                style={{ minHeight: 36, padding: "0 12px", border: "2px solid var(--ink)", fontWeight: 700, fontSize: 12, cursor: "pointer", background: role === r ? (ROLE_COLORS[r] ?? "var(--grey)") : "var(--white)", boxShadow: role === r ? "3px 3px 0 var(--ink)" : "none" }}
               >
                 {r}
               </button>

@@ -17,7 +17,7 @@ function Card({ t, all }: { t: Ticket; all: Ticket[] }) {
       <span style={{ fontWeight: 700, lineHeight: 1.3 }}>{t.title}</span>
       <span style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
         {turn && turn.kind !== "needs_human" && <TurnChip turn={turn} />}
-        {t.activeRun && <span className="chip" style={{ background: "var(--yellow)" }}>{t.activeRun.title.split(" · ")[0]} running</span>}
+        {t.activeRun && <span className="chip" style={{ background: "var(--blue)", color: "var(--white)" }}>{t.activeRun.title.split(" · ")[0]} running</span>}
         {!isBrief(t) && t.ciOnHead && (
           <span className="chip" style={{ background: t.ciOnHead.conclusion === "success" ? "var(--green-soft)" : t.ciOnHead.conclusion === "failure" ? "var(--pink-soft)" : "var(--white)" }}>
             CI {t.ciOnHead.status === "completed" ? t.ciOnHead.conclusion : t.ciOnHead.status}
@@ -40,7 +40,7 @@ function Lane({ stages, tickets, all }: { stages: { stage: Stage; label: string;
       {stages.map((s) => {
         const inStage = tickets.filter((t) => t.stage === s.stage);
         return (
-          <div key={s.stage} style={{ flex: "0 0 240px", background: stageColor(s.stage), border: "3px solid var(--ink)", padding: 12, display: "flex", flexDirection: "column", gap: 12 }}>
+          <div key={s.stage} style={{ flex: "0 0 240px", background: inStage.length ? stageColor(s.stage) : "var(--white)", border: "3px solid var(--ink)", padding: 12, display: "flex", flexDirection: "column", gap: 12 }}>
             <div className="display" style={{ display: "flex", justifyContent: "space-between", fontSize: 15 }}>
               <span>{s.needsPerson ? "● " : ""}{s.label.toUpperCase()}</span>
               <span style={{ background: "var(--white)", border: "2px solid var(--ink)", padding: "0 8px", fontSize: 14 }}>{inStage.length}</span>

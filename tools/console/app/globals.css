@@ -1,9 +1,14 @@
-/* Factory console: neo-brutalist, from the design canvas. */
+/* Factory console: neo-brutalist, from the design canvas.
+   Colour has a job: yellow = your turn, pink = stopped (a person decides), blue = an agent is
+   working, green = done or good. Everything else is neutral, so those signals stand out. */
 :root {
   --ink: #000;
-  --paper: #fff1cc;
+  --paper: #f3f2ee;   /* page: neutral warm grey */
+  --grey: #e6e5df;    /* table heads, quiet fills */
+  --grey-dark: #8d8b84;
   --white: #ffffff;
-  --yellow: #ffd23f;
+  --yellow: #ffd23f;  /* only for "your turn" (and the brand mark) */
+  --yellow-soft: #fff3c4;
   --pink: #ff6b9d;
   --pink-soft: #ffe3ec;
   --blue: #5b8cff;
@@ -13,7 +18,8 @@
   --green: #2ee59d;
   --green-soft: #ddfbef;
   --purple: #b69cff;
-  --cream: #fff8e5;
+  --teal: #4fd1c5;
+  --cream: #fafaf7;   /* was a yellow tint; now a near-white neutral */
   --font-display: var(--font-archivo), "Arial Black", sans-serif;
   --font-body: var(--font-grotesk), system-ui, sans-serif;
   --font-mono: var(--font-mono-face), ui-monospace, monospace;
@@ -29,10 +35,11 @@ button { font: inherit; color: var(--ink); }
 .display { font-family: var(--font-display); letter-spacing: -0.01em; }
 .muted { color: #333; }
 
-.header { background: var(--yellow); border-bottom: 3px solid var(--ink); }
+.header { background: var(--ink); color: var(--white); border-bottom: 3px solid var(--ink); }
+.header .btn, .header .select { box-shadow: 4px 4px 0 var(--grey-dark); }
 .header .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; padding-top: 14px; padding-bottom: 14px; }
-.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
-.brand-mark { width: 40px; height: 40px; background: var(--ink); display: grid; place-items: center; }
+.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--white); }
+.brand-mark { width: 40px; height: 40px; background: var(--yellow); border: 2px solid var(--white); display: grid; place-items: center; color: var(--ink); }
 .brand-name { font-family: var(--font-display); font-size: 26px; }
 .spacer { flex: 1 1 auto; }
 
@@ -45,11 +52,11 @@ button { font: inherit; color: var(--ink); }
 .btn:disabled { opacity: 0.5; cursor: default; transform: none; }
 .select { min-height: 44px; padding: 0 10px; border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); background: var(--white); font-family: var(--font-mono); font-weight: 700; font-size: 13px; }
 
-.chip { display: inline-block; font-family: var(--font-mono); font-size: 11px; font-weight: 700; border: 2px solid var(--ink); padding: 2px 7px; white-space: nowrap; text-transform: uppercase; letter-spacing: 0.02em; }
+.chip { color: var(--ink); display: inline-block; font-family: var(--font-mono); font-size: 11px; font-weight: 700; border: 2px solid var(--ink); padding: 2px 7px; white-space: nowrap; text-transform: uppercase; letter-spacing: 0.02em; }
 
 .tabs { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 24px; }
 .tab { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border: 3px solid var(--ink); background: var(--white); font-weight: 700; font-size: 15px; text-decoration: none; }
-.tab[aria-current="page"] { background: var(--yellow); box-shadow: 4px 4px 0 var(--ink); }
+.tab[aria-current="page"] { background: var(--ink); color: var(--white); box-shadow: 4px 4px 0 var(--grey-dark); }
 
 .page { padding: 28px 0 56px; display: flex; flex-direction: column; gap: 28px; }
 .row { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
@@ -59,7 +66,7 @@ button { font: inherit; color: var(--ink); }
 .table-box { overflow-x: auto; border: 3px solid var(--ink); }
 .t { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
 .t th, .t td { padding: 9px 10px; border-bottom: 2px solid var(--ink); text-align: left; vertical-align: middle; }
-.t thead th { font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; background: var(--yellow); }
+.t thead th { font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; background: var(--grey); }
 .t tbody tr:last-child td { border-bottom: none; }
 
 .empty { padding: 18px; border: 3px dashed var(--ink); background: var(--white); font-weight: 500; }

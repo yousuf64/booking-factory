@@ -24,7 +24,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <div className="wrap">
               <Link href="/" className="brand">
                 <span className="brand-mark">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FFD23F" strokeWidth="2.5" aria-hidden="true">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
                     <path d="M3 21V10l6 4V10l6 4V4h6v17z" />
                   </svg>
                 </span>

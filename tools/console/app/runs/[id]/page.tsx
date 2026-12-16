@@ -39,7 +39,7 @@ export default function RunPage() {
       </div>
 
       <section className="card" style={{ overflow: "hidden" }}>
-        <div style={{ padding: "16px 22px", background: ROLE_COLORS[run.role] ?? "var(--yellow)", borderBottom: "3px solid var(--ink)", display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", justifyContent: "space-between" }}>
+        <div style={{ padding: "16px 22px", background: ROLE_COLORS[run.role] ?? "var(--grey)", borderBottom: "3px solid var(--ink)", display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", justifyContent: "space-between" }}>
           <h1 className="display" style={{ margin: 0, fontSize: 28 }}>
             {run.role.toUpperCase()} · #{run.thread} · ROUND {run.round}{run.ciFix ? " · CI FIX" : ""}
           </h1>
@@ -65,8 +65,8 @@ export default function RunPage() {
 
       <div className="row">
         <div className="grow" style={{ display: "flex", flexDirection: "column", gap: 28 }}>
-          <section className="card card-pad" style={{ background: "var(--ink)", color: "var(--paper)", boxShadow: "6px 6px 0 var(--yellow)" }}>
-            <h2 className="section-title" style={{ color: "var(--yellow)", fontSize: 20 }}>Why this ran</h2>
+          <section className="card card-pad" style={{ background: "var(--ink)", color: "var(--white)", boxShadow: "6px 6px 0 var(--grey-dark)" }}>
+            <h2 className="section-title" style={{ color: "var(--white)", fontSize: 20 }}>Why this ran</h2>
             {decision ? (
               <div style={{ display: "grid", gridTemplateColumns: "90px 1fr", gap: "6px 12px", fontSize: 14 }}>
                 <Field label="Event"><span className="mono" style={{ fontSize: 12 }}>{decision.event ?? "—"}</span></Field>
@@ -130,7 +130,7 @@ export default function RunPage() {
               <div key={i} style={{ display: "grid", gridTemplateColumns: "1fr 90px 52px", gap: 8, alignItems: "center", fontSize: 12 }}>
                 <span style={{ fontWeight: 700, opacity: s.conclusion === "skipped" ? 0.45 : 1 }}>{s.name}</span>
                 <div className="bar">
-                  <div style={{ width: `${((s.seconds ?? 0) / maxSec) * 100}%`, background: s.conclusion === "failure" ? "var(--pink)" : s.name === "Run Claude" ? "var(--yellow)" : "var(--ink)" }} />
+                  <div style={{ width: `${((s.seconds ?? 0) / maxSec) * 100}%`, background: s.conclusion === "failure" ? "var(--pink)" : s.name === "Run Claude" ? "var(--blue)" : "var(--ink)" }} />
                 </div>
                 <span className="mono" style={{ textAlign: "right" }}>{s.conclusion === "skipped" ? "skip" : formatDuration(s.seconds)}</span>
               </div>

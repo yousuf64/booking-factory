@@ -36,7 +36,7 @@ function PipelineRow({ title, stages, tickets }: { title: string; stages: { stag
         {stages.map((s) => {
           const n = tickets.filter((t) => t.stage === s.stage).length;
           return (
-            <Link key={s.stage} href="/board" style={{ textDecoration: "none", padding: 12, border: "3px solid var(--ink)", background: stageColor(s.stage) }}>
+            <Link key={s.stage} href="/board" style={{ textDecoration: "none", padding: 12, border: "3px solid var(--ink)", background: n ? stageColor(s.stage) : "var(--white)" }}>
               <div style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase" }}>{s.label}</div>
               <div className="display" style={{ fontSize: 34, lineHeight: 1.1 }}>{n}</div>
             </Link>
@@ -64,7 +64,7 @@ export default function Overview() {
         <div className="card card-pad grow">
           <h2 className="section-title">
             Needs you{" "}
-            <span style={{ background: items.length ? "var(--pink)" : "var(--green)", border: "3px solid var(--ink)", padding: "0 10px" }}>{items.length}</span>
+            <span style={{ background: items.length ? "var(--yellow)" : "var(--green-soft)", border: "3px solid var(--ink)", padding: "0 10px" }}>{items.length}</span>
           </h2>
           {items.length === 0 ? (
             <div className="empty">Nothing needs you right now. Everything is either moving or done.</div>
@@ -75,7 +75,7 @@ export default function Overview() {
                 const k = i.turn.kind === "stalled" ? STALLED_STYLE : TURN_STYLE[i.turn.kind];
                 return (
                   <div key={`${i.turn.kind}-${i.ticket.number}`} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "10px 16px", padding: "14px 16px", border: `3px ${stalled ? "dashed" : "solid"} var(--ink)`, background: k.row }}>
-                    <span className="chip" style={{ background: k.bg, color: stalled ? "var(--yellow)" : "var(--ink)" }}>{k.chip}</span>
+                    <span className="chip" style={{ background: k.bg, color: stalled ? "var(--white)" : "var(--ink)" }}>{k.chip}</span>
                     <div style={{ flex: "1 1 300px", minWidth: 0 }}>
                       <div style={{ fontWeight: 700, fontSize: 16 }}>
                         <Link href={`/threads/${i.ticket.number}`}>#{i.ticket.number}</Link> · {isBrief(i.ticket) ? "Brief: " : ""}{i.ticket.title}

@@ -8,7 +8,7 @@ import { isBrief, yourTurn } from "@/lib/data/derive.ts";
 import type { DocFile, Snapshot, ThreadView, Ticket, TimelineEvent } from "@/lib/data/types.ts";
 
 function actorStyle(e: TimelineEvent, bots: Snapshot["bots"] | undefined): { label: string; bg: string; fg: string } {
-  if (e.kind === "route") return { label: "router", bg: "var(--ink)", fg: "var(--yellow)" };
+  if (e.kind === "route") return { label: "router", bg: "var(--ink)", fg: "var(--white)" };
   if (e.kind === "ci") return { label: "CI", bg: "var(--green-soft)", fg: "var(--ink)" };
   if (e.kind === "agent") return { label: e.actor, bg: ROLE_COLORS[e.actor] ?? "var(--white)", fg: "var(--ink)" };
   if (bots && e.actor === bots.coder) return { label: "coder bot", bg: "var(--blue)", fg: "var(--ink)" };
@@ -159,8 +159,8 @@ export default function ThreadPage() {
         </section>
 
         <aside className="side" style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-          <section className="card card-pad" style={{ background: "var(--ink)", color: "var(--paper)", boxShadow: "6px 6px 0 var(--yellow)" }}>
-            <h2 className="section-title" style={{ color: "var(--yellow)", fontSize: 18 }}>State now</h2>
+          <section className="card card-pad" style={{ background: "var(--ink)", color: "var(--white)", boxShadow: "6px 6px 0 var(--grey-dark)" }}>
+            <h2 className="section-title" style={{ color: "var(--white)", fontSize: 18 }}>State now</h2>
             <div style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: "8px 12px", fontSize: 13 }}>
               <span>Stage</span><strong>{ticket.stage.replace("_", " ")}</strong>
               <span>Labels</span><strong style={{ textAlign: "right" }}>{ticket.labels.join(", ") || "none"}</strong>

@@ -8,7 +8,7 @@ export const ROLE_COLORS: Record<string, string> = {
   reviewer: "var(--orange)",
   spec: "var(--purple)",
   architect: "var(--green)",
-  planner: "var(--yellow)",
+  planner: "var(--teal)",
 };
 
 export function RoleChip({ role }: { role: string }) {
@@ -19,23 +19,28 @@ export function RoleChip({ role }: { role: string }) {
   );
 }
 
+// Stage colour says who's acting, not which stage it is (the label says that):
+// neutral = waiting, blue = an agent is working, yellow = your turn, pink = stopped, green = done.
+const WAITING = "var(--white)";
+const AGENT = "var(--blue-soft)";
+const YOUR_TURN = "var(--yellow-soft)";
 const STAGE_COLORS: Record<Stage, string> = {
-  planned: "var(--white)",
-  ready: "var(--cream)",
-  building: "var(--blue-soft)",
-  waiting_ci: "var(--white)",
-  review: "var(--orange-soft)",
-  changes: "var(--orange-soft)",
-  approved: "var(--green-soft)",
-  needs_human: "var(--pink)",
-  done: "var(--green)",
-  other: "var(--white)",
-  spec: "var(--purple)",
-  architecture: "var(--green-soft)",
-  plan: "var(--cream)",
-  tickets_created: "var(--green)",
-  delivery: "var(--blue-soft)",
-  final_review: "var(--orange-soft)",
+  planned: WAITING,
+  ready: WAITING,
+  waiting_ci: WAITING,
+  other: WAITING,
+  building: AGENT,
+  review: AGENT,
+  changes: AGENT,
+  spec: AGENT,
+  architecture: AGENT,
+  plan: AGENT,
+  delivery: AGENT,
+  final_review: AGENT,
+  approved: YOUR_TURN,
+  tickets_created: YOUR_TURN,
+  needs_human: "var(--pink-soft)",
+  done: "var(--green-soft)",
 };
 
 export function stageColor(stage: Stage): string {
@@ -63,7 +68,7 @@ export function runOutcome(run: AgentRun): { label: string; tone: "good" | "bad"
   return { label: rec.outcome.replace(/_/g, " "), tone: good ? "good" : rec.outcome === "failed" ? "bad" : "warn" };
 }
 
-const TONE_BG = { good: "var(--green)", bad: "var(--pink)", warn: "var(--yellow)", info: "var(--white)" } as const;
+const TONE_BG = { good: "var(--green)", bad: "var(--pink)", warn: "var(--orange)", info: "var(--white)" } as const;
 
 export function OutcomeChip({ run }: { run: AgentRun }) {
   const o = runOutcome(run);
@@ -90,11 +95,12 @@ export function time(iso?: string | null): string {
 
 /** Look for each kind of "your turn": what the chip says and how loud the row is. */
 export const TURN_STYLE: Record<YourTurn["kind"], { chip: string; bg: string; row: string }> = {
+  // Every "your turn" is yellow; the label says what to do. A stop is pink: a person must decide.
   needs_human: { chip: "Needs human", bg: "var(--pink)", row: "var(--pink-soft)" },
-  answer: { chip: "Answer", bg: "var(--yellow)", row: "var(--cream)" },
-  review: { chip: "Review", bg: "var(--purple)", row: "var(--white)" },
-  merge: { chip: "Merge", bg: "var(--green)", row: "var(--green-soft)" },
-  start: { chip: "Start", bg: "var(--blue)", row: "var(--blue-soft)" },
+  answer: { chip: "Answer", bg: "var(--yellow)", row: "var(--yellow-soft)" },
+  review: { chip: "Review", bg: "var(--yellow)", row: "var(--yellow-soft)" },
+  merge: { chip: "Merge", bg: "var(--yellow)", row: "var(--yellow-soft)" },
+  start: { chip: "Start", bg: "var(--yellow)", row: "var(--yellow-soft)" },
 };
 
 export function TurnChip({ turn }: { turn: YourTurn }) {
