@@ -95,3 +95,34 @@ export async function getSeries(id: number): Promise<SeriesWithBookings | null> 
   const { bookings, ...series } = row;
   return { series, bookings };
 }
+
+export type CancelSeriesResult =
+  | { ok: true; series: Series; cancelled: Booking[] }
+  | { ok: false; error: "not_found" | "already_cancelled" };
+
+// Cancels every occurrence of a series that is still confirmed and starts after `now` (spec R11).
+// Past and in-progress occurrences are left alone. Every read and write runs in one transaction,
+// so of two concurrent cancels exactly one finds something to cancel (ADR-006).
+export async function cancelSeries(id: number, now: Date = new Date()): Promise<CancelSeriesResult> {
+  return db.$transaction(async (tx) => {
+    const series = await tx.series.findUnique({ where: { id }, select: seriesSelect });
+    if (!series) return { ok: false, error: "not_found" };
+
+    const pending = await tx.booking.findMany({
+      where: { seriesId: id, status: "confirmed", startsAt: { gt: now } },
+      select: { id: true },
+    });
+    if (pending.length === 0) return { ok: false, error: "already_cancelled" };
+
+    const ids = pending.map((b) => b.id);
+    await tx.booking.updateMany({
+      where: { id: { in: ids }, status: "confirmed" },
+      data: { status: "cancelled" },
+    });
+    const cancelled = await tx.booking.findMany({
+      where: { id: { in: ids } },
+      orderBy: { startsAt: "asc" },
+    });
+    return { ok: true, series, cancelled };
+  });
+}
