@@ -2,7 +2,7 @@
 
 The state of the agentic software factory POC: what's built, what's decided, what's been proven, and what's next. **Update this file at the end of each piece of work.**
 
-_Last updated: 2026-12-16 (approach B live on #9: #13, #14 merged into feature/9; #15 building)_
+_Last updated: 2026-12-16 (approach B live on #9: #13, #14 merged; #15 in review)_
 
 ## In one paragraph
 
@@ -227,6 +227,7 @@ Agents talk to each other and to people only through GitHub; the ticket and brie
 | Live: reviewer approves an up-to-date ticket PR → the factory merges it (app token) → ticket closed | ✅ | PR #19 merged 08:01, #13 `factory:done` |
 | Live: approved PR behind `feature/9` → updated from its base → merged without a second review | ⚠️ Found a bug, fixed | PR #20: GitHub carried the approval onto the update's merge commit, so "already reviewed" skipped and #20 sat approved. Fixed in `a78a578` (approved PR into a feature branch reviewed at its head → merge); the stuck router run re-ran and merged #20 |
 | Live: a merge starts the dependents | ✅ | #20 merged → #14 closed → #15 started (08:29) |
+| GitHub API blip during the after-run checks | ⚠️ Found a gap, fixed | #15's coder finished (PR #21, 107 tests green), but a 503 in "Collect facts" made it look like `no_push` and flagged #15. Fixed in `4313e85`: API calls in the before/after steps retry 3× with backoff; if facts still can't be read, the stop is `facts_unavailable`, not a misleading `no_push`. #15 unflagged, CI decision re-run → reviewer |
 | Live: remaining merges → feature PR → final pass → person merges | ⬜ | #9 |
 
 ## Decisions log
