@@ -2,7 +2,7 @@
 
 The state of the agentic software factory POC: what's built, what's decided, what's been proven, and what's next. **Update this file at the end of each piece of work.**
 
-_Last updated: 2026-12-16 (plan after slice 2: two ways in, delivery for briefs, self-review)_
+_Last updated: 2026-12-16 (plan after slice 2: two ways in, delivery for briefs, self-review, lights-out)_
 
 ## In one paragraph
 
@@ -41,6 +41,7 @@ A ticket labeled `factory:ready` is implemented by a **coder** agent, checked by
 | 4a | Hardening group 1, merge/close handling (M6), "update open PRs when `main` moves" | ⬜ Next; before #13–#18 go to the coder |
 | 4b | Self-review spike (subagent limits, hooks, cost), then fresh-eye self-review per role | ⬜ Planned |
 | 4c | Delivery: fewest-tickets planner, one-ticket briefs straight to `main`, approach B (feature branch, factory merges tickets, final pass, one human merge) for 2+ tickets | ⬜ Planned |
+| 4d | Lights-out track: risk rules, gate modes (`human` → `review` → `notify` → `dark`), agent design review, reconciler, budget caps, notifications, audit view | ⬜ Planned, after 4b and 4c |
 
 ## Test matrix (slice 1, on real tickets)
 
@@ -165,6 +166,46 @@ Spec → architecture and architecture → plan move only on a person's approval
 - **Spike first:** can a role be limited to only its named review subagent; do the guard hook and allowed-tools list apply to subagent tool calls; cost and time (subagent turns don't count toward `maxTurns` but use the subscription; the 45-minute job may need room).
 - **Rollout:** coder and planner first, then the reviewer's finding check, then spec and architect. Compare in the console: review rounds per ticket, stops, turns, time.
 
+### Lights-out: a dark factory that lights up when needed
+
+The person's involvement moves from **fixed stages** to **exceptions**: risk, uncertainty or quality signals turn the lights on. Approach B is the first step.
+
+| Point | Today | Lights-out |
+|---|---|---|
+| Write a brief or ticket (intent) | person | **person, always** |
+| Answer the spec's questions | person | dark when every question has a safe default and the brief is low risk; lights up otherwise |
+| Approve spec, ADRs, plan | person, each time | agent design review + auto-approve with a veto window; lights up on risk or open points |
+| Mark tickets ready | person | dark (dependency-driven, approach B) |
+| Merge each ticket | person | dark (approach B: the factory merges into the feature branch) |
+| Merge the feature into `main` | person | person in the POC; dark only with deployment safety (canaries, automatic rollback) |
+| Changes to the factory itself (`.github/`, `.claude/`, `.factory/`), secrets, permissions | person | **person, always** |
+
+**What turns the lights on** (deterministic rules wherever possible):
+- **Risk of the change:** sensitive paths (auth, payments, migrations, the data model), public API breaks, new dependencies, a large diff, a contradicted ADR. A small rules file decides; the agent's own risk view is one extra input.
+- **Uncertainty:** questions with no safe default, `blocked`, the architect needing a product or cost decision, open self-review points.
+- **Quality signals:** round or CI-fix limit hit, a red final pass, a guard violation, flaky CI, lower test coverage.
+- **Operational:** stalls (needs the reconciler), budget or turn overruns, failed runs.
+
+**Gates get dimmer by mode**, per gate in `.factory/config.yml`, earned over time:
+
+| Mode | Meaning |
+|---|---|
+| `human` | wait for a person's approval (today) |
+| `review` | an agent reviews first; the person still approves |
+| `notify` | auto-approve when the review is clean and the risk is low; the person is notified and can veto within a window (e.g. 2 hours) |
+| `dark` | auto-approve, audited afterwards |
+
+The console shows each gate's track record (e.g. "the person approved 9 of the last 10 specs unchanged"): the evidence for moving a gate down a level.
+
+**Prerequisites:** hardening group 1; self-review and an agent design review; strong verification (the final pass runs the spec's worked examples, tests as the real gate); a reconciler (nothing stalls silently); budget caps (skipped in the POC); notifications (e.g. Slack or email) and a "what happened in the dark" audit view (the console as control room); an API key instead of the subscription token (the subscription is for the POC only).
+
+**Path:**
+1. With approach B: tickets run dark inside a brief (ready by dependencies, merged by the factory), lights on only on exceptions.
+2. Design stages: agent design review, then `notify` for low-risk briefs: the plan first (most mechanical), then the ADRs, then the spec.
+3. Merge into `main`: human in the POC; dark needs deployment safety the POC doesn't have.
+
+Throughout, intent (the brief) and changes to the factory itself stay with a person.
+
 ## Decisions log
 
 | Date | Decision | Why |
@@ -192,6 +233,7 @@ Spec → architecture and architecture → plan move only on a person's approval
 | 2026-12-16 | **Two ways in:** ticket (`factory:ready`, slice-1 flow) or brief (`factory:brief`, design flow); the person chooses. A brief can have one ticket | Small changes shouldn't pay for design; a brief is about needing design, not size |
 | 2026-12-16 | **Planned: approach B for briefs with 2+ tickets** (feature branch, the factory merges tickets after CI and the reviewer bot, final pass on the brief thread with the brief's coder fixing findings, one human merge into `main`); one-ticket briefs go straight to `main` | The person reviews intent (spec, ADRs, plan) and the finished feature; `main` only gets whole, checked features |
 | 2026-12-16 | **Planned: fresh-eye self-review in every role** before handing off; the author corrects, the subagent only reports | Catch mistakes before a round trip; one writer keeps the guard simple |
+| 2026-12-16 | **Planned: lights-out direction:** people set intent and handle exceptions; gates dim per gate by mode (`human` → `review` → `notify` → `dark`) on a proven track record; intent, factory changes and (in the POC) merges into `main` stay human | More autonomy without losing control: the lights come on for risk, uncertainty and quality signals |
 | 2026-12-16 | **Merge gate for design PRs** (required check `design-gate`: no merge until the plan is in and valid), kept one design PR per brief | An approval satisfied branch protection, so the design PR could be merged after the first stage (#10). The user chose the gate over one PR per stage |
 | 2026-12-16 | **Design PRs must be opened by the designer bot**, never a person | A person can't approve their own PR, and their approval is both the stage gate and the merge requirement |
 | 2026-12-16 | **"Your turn" is a label** (`needs-answers`, `needs-approval`, plus existing `approved`, `needs-human`); one console function derives what to do from them | GitHub and the console agree; a brief never waits silently |
@@ -216,5 +258,6 @@ Spec → architecture and architecture → plan move only on a person's approval
 2. **Self-review spike**, then self-review for the coder and planner (see *Plan after slice 2*).
 3. **Delivery for briefs:** planner "fewest tickets" rule; one-ticket briefs straight to `main` with a spec check; approach B for 2+ tickets. Brief #9 (6 tickets, #13–#18) is the first candidate, possibly re-planned with fewer tickets.
 4. Coder reads the brief's spec when a ticket belongs to a brief (one paragraph in the coder's prompt).
-5. Remaining slice-1 matrix: reviewer-bot changes (write a ticket with a deliberate gap), CI-fix (when it happens). Round limit stays covered by the stubbed router tests.
+5. **Lights-out track** (see *Plan after slice 2*): after approach B and self-review; starts with tickets running dark inside a brief.
+6. Remaining slice-1 matrix: reviewer-bot changes (write a ticket with a deliberate gap), CI-fix (when it happens). Round limit stays covered by the stubbed router tests.
 
