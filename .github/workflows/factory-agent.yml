@@ -276,7 +276,20 @@ jobs:
             FILES=$(gh api "repos/$REPO/compare/main...$HEAD" --jq '[.files[].filename] | join(" ")')
             gh api "repos/$REPO/compare/main...$HEAD" --jq '[.files[] | .patch // ""] | join("\n")' > "$RUNNER_TEMP/patch.txt"
           fi
-          { echo "pr=${PR:-0}"; echo "head=$HEAD"; echo "review=$REVIEW"; echo "commented=$COMMENTED"; echo "comment_url=$COMMENT_URL"; echo "files=$FILES"; } >> "$GITHUB_OUTPUT"
+          # Files this run's own commits changed: its non-merge commits since the head before the
+          # run (the whole branch when the run created it). Roles with write_paths are judged on
+          # these, since a design branch also holds earlier stages' work and merges from main.
+          RUN_FILES=""
+          if [ -n "$HEAD" ] && [ "$HEAD" != "$HEAD_BEFORE" ]; then
+            if [ -z "$HEAD_BEFORE" ]; then RUN_FILES="$FILES"
+            else
+              for c in $(gh api "repos/$REPO/compare/$HEAD_BEFORE...$HEAD" --jq '.commits[] | select(.parents | length == 1) | .sha'); do
+                RUN_FILES="$RUN_FILES $(gh api "repos/$REPO/commits/$c" --jq '[.files[].filename] | join(" ")')"
+              done
+            fi
+          fi
+          RUN_FILES=$(tr ' ' '\n' <<<"$RUN_FILES" | grep -v '^$' | sort -u | paste -sd ' ' - || true)
+          { echo "pr=${PR:-0}"; echo "head=$HEAD"; echo "review=$REVIEW"; echo "commented=$COMMENTED"; echo "comment_url=$COMMENT_URL"; echo "files=$FILES"; echo "run_files=$RUN_FILES"; } >> "$GITHUB_OUTPUT"
           echo "PR ${PR:-none} · head ${HEAD_BEFORE:-none} → ${HEAD:-none} · review $REVIEW · commented $COMMENTED"
           echo "files: ${FILES:-none}"
 
@@ -285,12 +298,14 @@ jobs:
         if: always()
         env:
           FILES: ${{ steps.facts.outputs.files }}
+          RUN_FILES: ${{ steps.facts.outputs.run_files }}
           ALLOW_FILE: ${{ steps.role.outputs.dir }}/hooks/write_paths
         run: |
           BAD=""
           if [ -s "$ALLOW_FILE" ]; then
-            # Role with a write allowlist: every changed file must be under one of its paths.
-            for f in $FILES; do
+            # Role with a write allowlist: every file its own commits changed must be under one
+            # of its paths.
+            for f in $RUN_FILES; do
               ok=""; while IFS= read -r p; do [ -n "$p" ] && [[ "$f" == "$p"* ]] && ok=1; done < "$ALLOW_FILE"
               [ -n "$ok" ] || BAD="$BAD $f"
             done
