@@ -59,7 +59,9 @@ jobs:
           for l in $(jq -r '.remove[]' $D); do gh issue edit "$T" --repo "$REPO" --remove-label "$l" >/dev/null 2>&1 || true; done
           for l in $(jq -r '.add[]' $D); do gh issue edit "$T" --repo "$REPO" --add-label "$l"; done
           C=$(jq -r '.comment // ""' $D); TO=$(jq -r '.comment_on // .thread' $D)
-          [ -n "$C" ] && gh issue comment "$TO" --repo "$REPO" --body "$C"
+          # REST, not `gh issue comment`: on a PR number that goes through GraphQL, which
+          # needs pull-requests: write. The REST endpoint takes issues: write for PRs too.
+          if [ -n "$C" ]; then gh api "repos/$REPO/issues/$TO/comments" -f body="$C" >/dev/null; fi
           if [ "$(jq -r .action $D)" = dispatch ]; then
             gh api "repos/$REPO/dispatches" -f event_type=factory-agent \
               -f "client_payload[role]=$(jq -r .role $D)" -f "client_payload[thread]=$T" \
