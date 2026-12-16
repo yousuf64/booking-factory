@@ -2,7 +2,7 @@
 
 The state of the agentic software factory POC: what's built, what's decided, what's been proven, and what's next. **Update this file at the end of each piece of work.**
 
-_Last updated: 2026-12-16 (slice 2 built; waiting for the designer app and the first brief)_
+_Last updated: 2026-12-16 (slice 2 live on brief #9: spec asked its questions; "your turn" shown everywhere)_
 
 ## In one paragraph
 
@@ -36,7 +36,8 @@ A ticket labeled `factory:ready` is implemented by a **coder** agent, checked by
 | H | Hardening groups 1–3 | ⏸ Parked; **group 1 is required before running more tickets**. M1 + H4 done early (needed for a public repo) |
 | P | Make the repo public → free branch protection | ✅ Public; fork PR workflows need approval; `main` protected |
 | 3 | First three tickets shipped: #3 cancel (PR #4), #5 create (PR #6), #7 count per room (PR #8) | ✅ Merged into `main` |
-| 2 | Slice 2: brief → spec agent (questions to a person) → architect (ADRs, human gate) → planner (tickets) | 🟡 Built on `main` (`a80e9d7`), router rules tested locally (28 cases); needs the designer app, then the demo brief |
+| 2 | Slice 2: brief → spec agent (questions to a person) → architect (ADRs, human gate) → planner (tickets) | 🟡 Live: brief #9 in the spec stage, waiting for answers |
+| 2c | Console: "your turn" (Needs you list, Board chips, page banner), Briefs lane, brief page with documents and its tickets | ✅ Checked live on #9 |
 
 ## Test matrix (slice 1, on real tickets)
 
@@ -65,10 +66,12 @@ How it works: a person labels an issue `factory:brief` → **spec** asks questio
 
 | Behaviour | Status | Evidence |
 |---|---|---|
-| Router rules for briefs (labels, answers, approvals as gates, early approval, stale approval, commands on briefs) and slice-1 regressions | ✅ Local | 28 cases with a stubbed `gh` |
+| Router rules for briefs (labels, answers, approvals as gates, early approval, stale approval, commands on briefs, comments past the spec) and slice-1 regressions | ✅ Local | 30 cases with a stubbed `gh` |
 | Plan check and ticket creation (validation, dependencies, no duplicates on re-run) | ✅ Local | stubbed `gh`; found and fixed two parsing bugs |
 | Guard allowlist per role, `..` paths blocked | ✅ Local | hook tests |
-| Brief → spec questions → answer → spec + design PR | ⬜ | demo brief |
+| Designer app missing → stop recorded as `setup`, brief flagged | ✅ | #9 first run (app not yet installed) |
+| Brief → spec asks questions, `needs-answers`, console says "Answer" | ✅ | #9: 1 question round, 7 turns |
+| Answer → spec + design PR | ⬜ | #9 |
 | Approval → architect → approval → planner | ⬜ | demo brief |
 | Early approval (stage hasn't pushed) → reply, nothing starts | ⬜ | |
 | Request changes on the design PR → same role revises | ⬜ | |
@@ -101,6 +104,8 @@ Demo brief: **"Let people book recurring meetings."**
 | 2026-12-16 | **One designer app** for spec, architect and planner | No design role approves anything, so separate identities would only add setup |
 | 2026-12-16 | Design roles get a **write allowlist** (guard hook + diff check), no npm, Bash limited to git/gh | Least privilege from the start (part of hardening group 1's tool narrowing) |
 | 2026-12-16 | Slice 2 can run before hardening group 1; **planned tickets wait for group 1** before being marked ready | Design roles never run code; the coder does |
+| 2026-12-16 | **"Your turn" is a label** (`needs-answers`, `needs-approval`, plus existing `approved`, `needs-human`); one console function derives what to do from them | GitHub and the console agree; a brief never waits silently |
+| 2026-12-16 | Comments on a brief after the questions get a **reply** pointing to Request changes on the design PR | One clear way to steer each stage; nothing ignored silently |
 | 2026-12-16 | Router gets **`pull-requests: write`** | Needed to reply on PRs; safe because workflow tokens may not approve PRs in this repo (checked) and router code is read from `main` only |
 | 2026-12-16 | **Make the repo public** to get branch protection without GitHub Pro; first fix M1 (write permission for person-driven actions) and H4 (ignore fork PRs), and scan for secrets | Public exposes reviews/forks to anyone; secrets scan of git history, 41 artifacts, 68 run logs: clean |
 
@@ -116,7 +121,7 @@ Demo brief: **"Let people book recurring meetings."**
 
 ## Next
 
-1. **Slice 2 live run:** create the designer app (`docs/factory-setup.md` §5), then run the demo brief through to tickets.
+1. **Slice 2 live run:** answer the spec's questions on #9, then approve the spec, the architecture and the plan, and merge.
 2. Hardening group 1 (tool narrowing, reviewer isolation, guard as a required CI job, `needs-human` as a real stop), plus merge/close handling (M6) and the "update open PRs when `main` moves" rule.
 3. Remaining slice-1 matrix: reviewer-bot changes (write a ticket with a deliberate gap), CI-fix (when it happens). Round limit stays covered by the stubbed router tests.
-4. Console: a Briefs lane (design stages, "waiting for your answers").
+

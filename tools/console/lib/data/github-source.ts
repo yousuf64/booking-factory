@@ -2,6 +2,7 @@
 // labels, PRs, reviews, workflow runs and artifacts (see .factory/contract.md).
 import { artifactFiles, fileAt, gh } from "./github.ts";
 import {
+  briefOfBody,
   parseAgentTitle,
   secondsBetween,
   stageOf,
@@ -11,6 +12,8 @@ import {
 } from "./derive.ts";
 import type {
   AgentRun,
+  Bots,
+  DocFile,
   FactorySource,
   PrInfo,
   RouteRecord,
@@ -49,8 +52,10 @@ type GhIssue = {
   html_url: string;
   labels: GhLabel[];
   updated_at: string;
+  body?: string | null;
   pull_request?: unknown;
 };
+type GhPrFile = { filename: string; status: string; blob_url: string };
 type GhPull = {
   number: number;
   title: string;
@@ -104,9 +109,9 @@ function firstLine(s: string | null | undefined, n = 140): string {
 export class GitHubSource implements FactorySource {
   private snap?: { at: number; data: Snapshot };
   private repo: string;
-  private bots: { coder: string; reviewer: string };
+  private bots: Bots;
 
-  constructor(repo: string, bots: { coder: string; reviewer: string }) {
+  constructor(repo: string, bots: Bots) {
     this.repo = repo;
     this.bots = bots;
   }
@@ -166,7 +171,8 @@ export class GitHubSource implements FactorySource {
 
     const ciRuns = runs.filter((r) => workflowOf(r) === "CI").map(toRun);
 
-    // Latest PR per factory thread (an open one wins over closed ones).
+    // Latest PR per factory thread (an open one wins over closed ones). A brief's design PR
+    // (factory/brief-<n>) belongs to the brief; brief and ticket numbers never collide.
     const prByThread = new Map<number, GhPull>();
     for (const p of pulls) {
       const t = threadOfBranch(p.head.ref);
@@ -208,8 +214,11 @@ export class GitHubSource implements FactorySource {
         const ci = pr ? ciRuns.find((c) => c.headSha === pr!.headSha) : undefined;
         const active = agentRuns.find((r) => r.thread === i.number && r.status !== "completed");
         const labels = i.labels.map((l) => l.name);
+        const brief = labels.includes("factory:brief");
         return {
           number: i.number,
+          kind: brief ? ("brief" as const) : ("ticket" as const),
+          brief: brief ? undefined : briefOfBody(i.body),
           title: i.title,
           state: i.state,
           url: i.html_url,
@@ -228,6 +237,10 @@ export class GitHubSource implements FactorySource {
         };
       }),
     );
+
+    for (const t of tickets) {
+      if (t.kind === "brief") t.children = tickets.filter((c) => c.brief === t.number).map((c) => c.number).sort((a, b) => a - b);
+    }
 
     const data: Snapshot = {
       repo: this.repo,
@@ -317,7 +330,9 @@ export class GitHubSource implements FactorySource {
           ? `→ ${d.role} · round ${d.round}`
           : d.action === "label"
             ? `labels: +${(d.add ?? []).join(" +") || "—"}`
-            : `skipped (${d.rule})`;
+            : d.action === "reply"
+              ? `replied (${d.rule})`
+              : `skipped (${d.rule})`;
       events.push({
         at: run?.createdAt ?? a.created_at ?? "",
         kind: "route",
@@ -350,8 +365,9 @@ export class GitHubSource implements FactorySource {
       });
     }
 
-    // CI on the factory branch.
-    for (const c of snap.ciRuns.filter((x) => x.headBranch === `factory/${number}`)) {
+    // CI on the factory branch (a brief's design branch for briefs).
+    const branch = ticket.pr?.headRef ?? `factory/${number}`;
+    for (const c of snap.ciRuns.filter((x) => x.headBranch === branch)) {
       events.push({
         at: c.updatedAt,
         kind: "ci",
@@ -414,6 +430,17 @@ export class GitHubSource implements FactorySource {
     }
 
     events.sort((a, b) => a.at.localeCompare(b.at));
+    if (ticket.kind === "brief") {
+      // The spec, ADRs and plan the design PR adds or changes.
+      let docs: DocFile[] = [];
+      if (pr) {
+        const files = await gh<GhPrFile[]>(`/repos/${R}/pulls/${pr.number}/files?per_page=100`);
+        docs = files
+          .filter((f) => /^docs\/(specs|adr|plans)\//.test(f.filename))
+          .map((f) => ({ path: f.filename, status: f.status, url: pr.merged ? `https://github.com/${R}/blob/main/${f.filename}` : f.blob_url }));
+      }
+      return { ticket, events, docs };
+    }
     const notes = pr ? await fileAt(R, `.factory/notes/${number}.md`, pr.headRef) : undefined;
     return { ticket, events, notes };
   }

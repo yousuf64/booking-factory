@@ -6,7 +6,7 @@ import { ErrorBox, Loading, OutcomeChip, ROLE_COLORS, RoleChip, runOutcome, time
 import { formatDuration } from "@/lib/data/derive.ts";
 import type { AgentRun, Snapshot } from "@/lib/data/types.ts";
 
-const ROLES = ["all", "coder", "reviewer"];
+const ROLES = ["all", "coder", "reviewer", "spec", "architect", "planner"];
 
 function Health({ runs }: { runs: AgentRun[] }) {
   const done = runs.filter((r) => r.status === "completed");
@@ -18,7 +18,7 @@ function Health({ runs }: { runs: AgentRun[] }) {
   }
   return (
     <section className="row">
-      {["coder", "reviewer"].map((role) => {
+      {ROLES.slice(1).filter((role) => ["coder", "reviewer"].includes(role) || done.some((r) => r.role === role)).map((role) => {
         const rs = done.filter((r) => r.role === role);
         const ok = rs.filter((r) => runOutcome(r).tone !== "bad").length;
         const turns = rs.map((r) => r.record?.turns).filter((n): n is number => typeof n === "number").sort((a, b) => a - b);

@@ -1,7 +1,8 @@
-// Shapes the console reads. Mirrors .factory/contract.md (v1), tolerating v0 records and
+// Shapes the console reads. Mirrors .factory/contract.md (v2), tolerating v0 records and
 // unknown values: the factory will grow new outcomes and failure categories.
 
 export type Stage =
+  | "planned"
   | "ready"
   | "building"
   | "waiting_ci"
@@ -10,7 +11,12 @@ export type Stage =
   | "approved"
   | "needs_human"
   | "done"
-  | "other";
+  | "other"
+  // briefs (slice 2)
+  | "spec"
+  | "architecture"
+  | "plan"
+  | "tickets_created";
 
 export interface RunRecord {
   v?: number;
@@ -106,6 +112,12 @@ export interface PrInfo {
 
 export interface Ticket {
   number: number;
+  /** "brief" for issues labeled factory:brief; missing in older demo data (= ticket). */
+  kind?: "ticket" | "brief";
+  /** For tickets created from a plan: the brief they came from. */
+  brief?: number;
+  /** For briefs: the tickets their merged plan created. */
+  children?: number[];
   title: string;
   state: string;
   url: string;
@@ -121,11 +133,25 @@ export interface Snapshot {
   repo: string;
   source: "demo" | "github";
   fetchedAt: string;
-  bots: { coder: string; reviewer: string };
+  bots: Bots;
   tickets: Ticket[];
   agentRuns: AgentRun[];
   routerRuns: RouterRun[];
   ciRuns: WorkflowRun[];
+}
+
+export interface Bots {
+  coder: string;
+  reviewer: string;
+  designer?: string;
+}
+
+/** What a person should do next on a ticket or brief (null: nothing, it's moving or done). */
+export interface YourTurn {
+  kind: "needs_human" | "answer" | "review" | "merge";
+  text: string;
+  action: string;
+  href: string;
 }
 
 export interface StepInfo {
@@ -167,10 +193,18 @@ export interface TimelineEvent {
   tone?: "good" | "bad" | "warn" | "info";
 }
 
+export interface DocFile {
+  path: string;
+  status: string;
+  url: string;
+}
+
 export interface ThreadView {
   ticket: Ticket;
   events: TimelineEvent[];
   notes?: string;
+  /** Briefs: the spec, ADRs and plan on the design PR. */
+  docs?: DocFile[];
 }
 
 export interface FactorySource {

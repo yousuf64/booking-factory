@@ -1,41 +1,51 @@
 "use client";
 import Link from "next/link";
 import { useJson } from "@/components/use-json";
-import { ErrorBox, Loading, OutcomeChip, RoleChip, StageChip, stageColor, time } from "@/components/ui";
-import { STAGES, formatDuration, secondsBetween } from "@/lib/data/derive.ts";
-import type { Snapshot, Ticket } from "@/lib/data/types.ts";
+import { ErrorBox, Loading, OutcomeChip, RoleChip, StageChip, TURN_STYLE, TurnButton, stageColor, time } from "@/components/ui";
+import { BRIEF_STAGES, STAGES, formatDuration, isBrief, secondsBetween, yourTurn } from "@/lib/data/derive.ts";
+import type { Snapshot, Ticket, YourTurn } from "@/lib/data/types.ts";
 
 const STALL_MINUTES = 20;
 
-function needsYou(s: Snapshot) {
-  const items: { ticket: Ticket; kind: "needs_human" | "approved" | "stalled"; text: string; href: string; action: string }[] = [];
+type Item = { ticket: Ticket; turn: YourTurn | { kind: "stalled"; text: string; action: string; href: string } };
+
+function needsYou(s: Snapshot): Item[] {
+  const items: Item[] = [];
   const now = Date.now();
   for (const t of s.tickets) {
-    if (t.stage === "needs_human") {
-      items.push({ ticket: t, kind: "needs_human", text: "Agents stopped and need a decision", href: `/threads/${t.number}`, action: "See why" });
-    } else if (t.stage === "approved" && t.pr?.state === "open") {
-      items.push({
-        ticket: t,
-        kind: "approved",
-        text: `PR #${t.pr.number} approved by ${t.pr.lastReviewBy ?? "the reviewer"}; ready for you to merge`,
-        href: t.pr.url,
-        action: "Open PR ↗",
-      });
+    const turn = yourTurn(t);
+    if (turn) {
+      items.push({ ticket: t, turn });
     } else if (["building", "review", "changes"].includes(t.stage) && !t.activeRun && t.ciOnHead?.status !== "in_progress") {
       const idleMin = (now - new Date(t.updatedAt).getTime()) / 60000;
       if (idleMin > STALL_MINUTES) {
-        items.push({ ticket: t, kind: "stalled", text: `In "${t.stage}" with nothing running for ${Math.round(idleMin)} min`, href: `/threads/${t.number}`, action: "Inspect" });
+        items.push({ ticket: t, turn: { kind: "stalled", text: `In "${t.stage}" with nothing running for ${Math.round(idleMin)} min`, href: `/threads/${t.number}`, action: "Inspect" } });
       }
     }
   }
   return items;
 }
 
-const KIND_STYLE = {
-  needs_human: { chip: "Needs human", bg: "var(--pink)", row: "var(--pink-soft)" },
-  approved: { chip: "Approved", bg: "var(--green)", row: "var(--green-soft)" },
-  stalled: { chip: "Stalled?", bg: "var(--ink)", row: "var(--white)" },
-} as const;
+const STALLED_STYLE = { chip: "Stalled?", bg: "var(--ink)", row: "var(--white)" };
+
+function PipelineRow({ title, stages, tickets }: { title: string; stages: { stage: Ticket["stage"]; label: string }[]; tickets: Ticket[] }) {
+  return (
+    <div>
+      <div style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", margin: "0 0 8px" }}>{title}</div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 12 }}>
+        {stages.map((s) => {
+          const n = tickets.filter((t) => t.stage === s.stage).length;
+          return (
+            <Link key={s.stage} href="/board" style={{ textDecoration: "none", padding: 12, border: "3px solid var(--ink)", background: stageColor(s.stage) }}>
+              <div style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase" }}>{s.label}</div>
+              <div className="display" style={{ fontSize: 34, lineHeight: 1.1 }}>{n}</div>
+            </Link>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 export default function Overview() {
   const { data, error, loading } = useJson<Snapshot>("/api/snapshot", { forceable: true });
@@ -61,21 +71,18 @@ export default function Overview() {
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
               {items.map((i) => {
-                const k = KIND_STYLE[i.kind];
+                const stalled = i.turn.kind === "stalled";
+                const k = i.turn.kind === "stalled" ? STALLED_STYLE : TURN_STYLE[i.turn.kind];
                 return (
-                  <div key={`${i.kind}-${i.ticket.number}`} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "10px 16px", padding: "14px 16px", border: `3px ${i.kind === "stalled" ? "dashed" : "solid"} var(--ink)`, background: k.row }}>
-                    <span className="chip" style={{ background: k.bg, color: i.kind === "stalled" ? "var(--yellow)" : "var(--ink)" }}>{k.chip}</span>
+                  <div key={`${i.turn.kind}-${i.ticket.number}`} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "10px 16px", padding: "14px 16px", border: `3px ${stalled ? "dashed" : "solid"} var(--ink)`, background: k.row }}>
+                    <span className="chip" style={{ background: k.bg, color: stalled ? "var(--yellow)" : "var(--ink)" }}>{k.chip}</span>
                     <div style={{ flex: "1 1 300px", minWidth: 0 }}>
                       <div style={{ fontWeight: 700, fontSize: 16 }}>
-                        #{i.ticket.number} · {i.ticket.title}
+                        <Link href={`/threads/${i.ticket.number}`}>#{i.ticket.number}</Link> · {isBrief(i.ticket) ? "Brief: " : ""}{i.ticket.title}
                       </div>
-                      <div style={{ fontSize: 13 }}>{i.text}</div>
+                      <div style={{ fontSize: 13 }}>{i.turn.text}</div>
                     </div>
-                    {i.href.startsWith("http") ? (
-                      <a className="btn" href={i.href} target="_blank" rel="noreferrer">{i.action}</a>
-                    ) : (
-                      <Link className="btn" href={i.href}>{i.action}</Link>
-                    )}
+                    <TurnButton turn={i.turn} />
                   </div>
                 );
               })}
@@ -108,16 +115,9 @@ export default function Overview() {
 
       <section className="card card-pad">
         <h2 className="section-title">Pipeline</h2>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 12 }}>
-          {STAGES.map((s) => {
-            const n = data.tickets.filter((t) => t.stage === s.stage).length;
-            return (
-              <Link key={s.stage} href="/board" style={{ textDecoration: "none", padding: 12, border: "3px solid var(--ink)", background: stageColor(s.stage) }}>
-                <div style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase" }}>{s.label}</div>
-                <div className="display" style={{ fontSize: 34, lineHeight: 1.1 }}>{n}</div>
-              </Link>
-            );
-          })}
+        <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+          {data.tickets.some(isBrief) && <PipelineRow title="Briefs" stages={BRIEF_STAGES} tickets={data.tickets.filter(isBrief)} />}
+          <PipelineRow title="Tickets" stages={STAGES} tickets={data.tickets.filter((t) => !isBrief(t))} />
         </div>
       </section>
 
@@ -169,10 +169,10 @@ export default function Overview() {
       </section>
 
       <section style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", fontSize: 13 }}>
-        <span>Tickets:</span>
+        <span>Tickets and briefs:</span>
         {data.tickets.map((t) => (
           <Link key={t.number} href={`/threads/${t.number}`} style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
-            #{t.number} <StageChip stage={t.stage} />
+            #{t.number}{isBrief(t) ? " brief" : ""} <StageChip stage={t.stage} />
           </Link>
         ))}
       </section>

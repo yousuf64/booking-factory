@@ -1,5 +1,5 @@
 // Pure helpers that turn raw factory facts into what the console shows. No I/O here.
-import type { PrInfo, RunRecord, Stage, TraceSummary, TraceStep } from "./types.ts";
+import type { PrInfo, RunRecord, Stage, Ticket, TraceSummary, TraceStep, YourTurn } from "./types.ts";
 
 /** "coder · #12 · r2 · ci-fix" → parts (see the contract's run-name format). */
 export function parseAgentTitle(title: string) {
@@ -8,9 +8,16 @@ export function parseAgentTitle(title: string) {
   return { role: m[1], thread: Number(m[2]), round: Number(m[3]), ciFix: Boolean(m[4]) };
 }
 
+/** factory/12 (a ticket) or factory/brief-9 (a brief's design PR) → the issue number. */
 export function threadOfBranch(branch: string | null | undefined): number | null {
-  const m = /^factory\/(\d+)$/.exec(branch ?? "");
+  const m = /^factory\/(?:brief-)?(\d+)$/.exec(branch ?? "");
   return m ? Number(m[1]) : null;
+}
+
+/** Tickets created from a merged plan carry this marker (see plan-tickets.sh). */
+export function briefOfBody(body: string | null | undefined): number | undefined {
+  const m = /<!-- factory-plan: brief-(\d+)\//.exec(body ?? "");
+  return m ? Number(m[1]) : undefined;
 }
 
 /** The agent's own report: `report` in v1 records, `structured` in v0. */
@@ -33,6 +40,16 @@ export function stageOf(input: {
 }): Stage {
   const { issueState, labels, pr, ciRunning, activeRole } = input;
   const has = (l: string) => labels.includes(l);
+  if (has("factory:brief")) {
+    // A brief stays open after its design PR merges; its tickets carry the work on.
+    if (issueState === "closed") return "done";
+    if (has("factory:needs-human")) return "needs_human";
+    if (has("factory:planned")) return "tickets_created";
+    if (has("factory:stage/planner")) return "plan";
+    if (has("factory:stage/architect")) return "architecture";
+    if (has("factory:stage/spec")) return "spec";
+    return "other";
+  }
   if (issueState === "closed" || pr?.merged || has("factory:done")) return "done";
   if (has("factory:needs-human")) return "needs_human";
   if (activeRole === "coder") return "building";
@@ -42,10 +59,12 @@ export function stageOf(input: {
   if (has("factory:stage/review")) return "review";
   if (has("factory:stage/building")) return pr?.lastReviewState === "CHANGES_REQUESTED" ? "changes" : "building";
   if (has("factory:ready")) return "ready";
+  if (has("factory:planned")) return "planned";
   return "other";
 }
 
 export const STAGES: { stage: Stage; label: string; needsPerson?: boolean }[] = [
+  { stage: "planned", label: "Planned" },
   { stage: "ready", label: "Ready" },
   { stage: "building", label: "Building" },
   { stage: "waiting_ci", label: "Waiting for CI" },
@@ -56,8 +75,56 @@ export const STAGES: { stage: Stage; label: string; needsPerson?: boolean }[] = 
   { stage: "done", label: "Done" },
 ];
 
+/** Columns for briefs. A person's turn inside a column (answers, a review, the merge) shows on the card. */
+export const BRIEF_STAGES: { stage: Stage; label: string }[] = [
+  { stage: "spec", label: "Spec" },
+  { stage: "architecture", label: "Architecture" },
+  { stage: "plan", label: "Plan" },
+  { stage: "tickets_created", label: "Tickets created" },
+  { stage: "needs_human", label: "Needs human" },
+];
+
 export function stageLabel(stage: Stage): string {
-  return STAGES.find((s) => s.stage === stage)?.label ?? "Other";
+  return STAGES.find((s) => s.stage === stage)?.label ?? BRIEF_STAGES.find((s) => s.stage === stage)?.label ?? "Other";
+}
+
+export const isBrief = (t: Ticket) => t.kind === "brief";
+
+const REVIEW_WHAT: Partial<Record<Stage, string>> = { spec: "the spec", architecture: "the architecture (ADRs)", plan: "the plan" };
+
+/**
+ * Is it a person's turn, and what should they do? Derived from labels and GitHub state only,
+ * so the Overview, Board and ticket pages always agree.
+ */
+export function yourTurn(t: Ticket): YourTurn | null {
+  const has = (l: string) => t.labels.includes(l);
+  if (t.state === "closed") return null;
+  if (t.stage === "needs_human") {
+    return { kind: "needs_human", text: "Agents stopped and need a decision", action: "See why", href: `/threads/${t.number}` };
+  }
+  if (t.activeRun) return null; // an agent is working; wait for it
+  const pr = t.pr?.state === "open" ? t.pr : undefined;
+  if (isBrief(t)) {
+    if (has("factory:needs-answers")) {
+      return { kind: "answer", text: "The spec writer asked questions. Reply on the brief; \"defaults are fine\" is enough.", action: "Answer ↗", href: t.url };
+    }
+    if (pr && t.stage === "plan" && has("factory:approved")) {
+      return { kind: "merge", text: `Plan approved. Merge PR #${pr.number} to create the tickets.`, action: "Open PR ↗", href: pr.url };
+    }
+    if (pr && has("factory:needs-approval")) {
+      return {
+        kind: "review",
+        text: `Review ${REVIEW_WHAT[t.stage] ?? "the design"} on PR #${pr.number}: approve to move on, or request changes.`,
+        action: "Review ↗",
+        href: `${pr.url}/files`,
+      };
+    }
+    return null;
+  }
+  if (t.stage === "approved" && pr) {
+    return { kind: "merge", text: `PR #${pr.number} approved by ${pr.lastReviewBy ?? "the reviewer"}; ready for you to merge`, action: "Open PR ↗", href: pr.url };
+  }
+  return null;
 }
 
 type TraceMessage = {

@@ -41,10 +41,11 @@ Setup: `docs/factory-setup.md`.
 | comment on the brief | a person | `stage/spec`, the spec has asked at least once | **spec** (`answer`, comment as instruction), round = question rounds + 1; removes `needs-answers` |
 | review **approved** on the design PR | a person | on the PR head; the current stage pushed to its paths since the person's previous approval (or since `main`) | next role (`approved`): spec → **architect**, architect → **planner**; moves the stage label |
 | review **approved** | a person | the stage hasn't pushed new work | reply on the PR, nothing starts |
-| review **approved** | a person | `stage/planner` | nothing: merging creates the tickets |
+| review **approved** | a person | `stage/planner` | label `factory:approved`: waiting for a person to merge, which creates the tickets |
 | review **changes requested** on the design PR | a person | | the current stage's role again (`human_review`, review text as instruction) |
 | design PR merged (push to `main` touching `docs/plans/brief-<n>.md`) | | | `factory-plan.yml` creates the plan's tickets, labeled `factory:planned`; brief gets `factory:planned` |
 | `/code`, `/review` on a brief or design PR | | | reply: commands are for tickets |
+| comment on the brief | a person | past `stage/spec`, or the design PR already exists | reply: use Request changes on the design PR |
 
 Stage paths: spec `docs/specs/`, architect `docs/adr/` or `docs/specs/` (its Architecture section), planner `docs/plans/`. Earlier approvals show as `DISMISSED` after a push (branch protection), and still count as "the previous approval". Labeling a ticket `factory:ready` is refused on a brief.
 
@@ -64,9 +65,11 @@ Stage paths: spec `docs/specs/`, architect `docs/adr/` or `docs/specs/` (its Arc
 | `factory:brief` | A brief for the design roles | a person |
 | `factory:stage/spec` · `stage/architect` · `stage/planner` | Which design stage a brief is in | router |
 | `factory:needs-answers` | The spec asked questions on the brief; reply there | agent workflow (removed by the router on reply) |
+| `factory:needs-approval` | A design role finished its part; the design PR waits for the person's review | agent workflow (removed by the router on the review) |
+| `factory:approved` on a brief | The plan is approved; waiting for the person to merge | router |
 | `factory:planned` | Ticket created from a merged plan (or a brief whose plan was merged); mark `factory:ready` to start | plan workflow |
 
-Agents never set labels.
+Agents never set labels. **A person's turn** is any of: `needs-human`, `needs-answers`, `needs-approval`, or `approved` with an open PR. The console's "Needs you" list, Board chips and ticket banners all derive it from these labels.
 
 ## Branches and PRs
 

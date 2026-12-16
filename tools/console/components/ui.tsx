@@ -1,5 +1,6 @@
 // Small presentational pieces shared by the pages.
-import type { AgentRun, RunRecord, Stage } from "@/lib/data/types.ts";
+import Link from "next/link";
+import type { AgentRun, RunRecord, Stage, YourTurn } from "@/lib/data/types.ts";
 import { stageLabel } from "@/lib/data/derive.ts";
 
 export const ROLE_COLORS: Record<string, string> = {
@@ -7,6 +8,7 @@ export const ROLE_COLORS: Record<string, string> = {
   reviewer: "var(--orange)",
   spec: "var(--purple)",
   architect: "var(--green)",
+  planner: "var(--yellow)",
 };
 
 export function RoleChip({ role }: { role: string }) {
@@ -18,6 +20,7 @@ export function RoleChip({ role }: { role: string }) {
 }
 
 const STAGE_COLORS: Record<Stage, string> = {
+  planned: "var(--white)",
   ready: "var(--cream)",
   building: "var(--blue-soft)",
   waiting_ci: "var(--white)",
@@ -27,6 +30,10 @@ const STAGE_COLORS: Record<Stage, string> = {
   needs_human: "var(--pink)",
   done: "var(--green)",
   other: "var(--white)",
+  spec: "var(--purple)",
+  architecture: "var(--green-soft)",
+  plan: "var(--cream)",
+  tickets_created: "var(--green)",
 };
 
 export function stageColor(stage: Stage): string {
@@ -77,6 +84,32 @@ export function time(iso?: string | null): string {
   if (!iso) return "—";
   const d = new Date(iso);
   return d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+
+/** Look for each kind of "your turn": what the chip says and how loud the row is. */
+export const TURN_STYLE: Record<YourTurn["kind"], { chip: string; bg: string; row: string }> = {
+  needs_human: { chip: "Needs human", bg: "var(--pink)", row: "var(--pink-soft)" },
+  answer: { chip: "Answer", bg: "var(--yellow)", row: "var(--cream)" },
+  review: { chip: "Review", bg: "var(--purple)", row: "var(--white)" },
+  merge: { chip: "Merge", bg: "var(--green)", row: "var(--green-soft)" },
+};
+
+export function TurnChip({ turn }: { turn: YourTurn }) {
+  const k = TURN_STYLE[turn.kind];
+  return (
+    <span className="chip" style={{ background: k.bg }}>
+      ● {k.chip}
+    </span>
+  );
+}
+
+/** The action button for a turn: external links open GitHub, internal ones stay in the console. */
+export function TurnButton({ turn }: { turn: Pick<YourTurn, "href" | "action"> }) {
+  return turn.href.startsWith("http") ? (
+    <a className="btn" href={turn.href} target="_blank" rel="noreferrer">{turn.action}</a>
+  ) : (
+    <Link className="btn" href={turn.href}>{turn.action}</Link>
+  );
 }
 
 export function ErrorBox({ error }: { error: string }) {
