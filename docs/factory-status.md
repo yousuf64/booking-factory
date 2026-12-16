@@ -53,7 +53,7 @@ A ticket labeled `factory:ready` is implemented by a **coder** agent, checked by
 | **CI red on a coder commit → CI-fix run (max 2)** | ⬜ | |
 | **Round-3 limit → `needs-human`** | ⬜ | |
 | **Watchdog flags a run that died early** | ⬜ | |
-| **Merge conflict between factory PRs** | ⬜ | PRs #4, #6, #8 all touch `lib/repo/bookings.ts` |
+| **Merge conflict between factory PRs** | 🔴 Found a gap | After #4 merged: #6 merges *cleanly* but breaks `main` (typecheck + 3 tests: #4's tests use `createBooking`'s old return shape). #8 has a git conflict. PR CI and approvals go stale when `main` moves. |
 
 ## Decisions log
 
@@ -75,14 +75,15 @@ A ticket labeled `factory:ready` is implemented by a **coder** agent, checked by
 ## Open items
 
 - **Decision:** branch protection for `main` needs GitHub Pro or a paid org (private repo on GitHub Free can't have it).
-- **Waiting on a person:** PRs #4, #6, #8 approved and green, ready to merge.
-- **Merge conflicts** between factory PRs have no rule yet (try `/code rebase on main and resolve conflicts`).
+- **PR #4 merged.** **Don't merge #6 as is:** combined with `main` it fails typecheck and 3 tests (semantic conflict). **#8** has a git conflict. Both need `main` merged in and fixed.
+- **Stale CI/approvals when `main` moves:** nothing re-runs CI or re-reviews open factory PRs. Fix: branch protection "require up to date" (needs Pro) or a router rule that re-runs CI on open factory PRs when `main` changes (then the existing CI-fix / review paths take over).
+- **Merged tickets keep their labels** (#3 closed but still `factory:approved`): no merge/close handling yet (hardening M6).
 - **Compound Bash commands** are denied by the coder's allow list and waste turns (seen in the console).
 - Console: `npm run dev` hasn't been tried outside the preview sandbox; first live load of a ticket timeline takes ~10–15 s.
 
 ## Next
 
-1. Merge PRs #4 → #6 → #8 (person) and see how the factory handles the conflicts.
+1. Bring #6 and #8 up to date with `main` and fix them (e.g. `/code merge main into this branch and fix what breaks`), then merge.
 2. Decide on branch protection; then hardening group 1.
 3. Finish the slice-1 test matrix on the hardened factory.
 4. Slice 2: spec → architect → planner.
