@@ -61,3 +61,28 @@ You should see the two app IDs and the two bot names as variables, and `CLAUDE_C
 ## Rotating a key
 
 Generate a new private key on the app's page, store it with `gh secret set` as above, then delete the old key on the app's page.
+
+## 5. Designer app (slice 2: briefs)
+
+The three design roles (spec, architect, planner) share one app. They write documents on a design branch, open the design PR and comment; none of them approves anything, so one identity is enough. Run names still say which role ran.
+
+| Setting | `factory-designer` |
+|---|---|
+| GitHub App name | e.g. `booking-factory-designer` |
+| Homepage URL | the repo URL |
+| Webhook → Active | **unticked** |
+| Repository permissions → Contents | **Read and write** (push `factory/brief-<n>`) |
+| Repository permissions → Pull requests | Read and write (open the design PR, comment) |
+| Repository permissions → Issues | Read and write (ask questions on the brief) |
+| Repository permissions → Metadata | Read-only (automatic) |
+| Where can this app be installed? | Only on this account |
+
+Note the App ID, generate a private key, install it on `booking-factory` only, then in your own terminal:
+
+```bash
+gh variable set FACTORY_DESIGNER_APP_ID --repo yousuf64/booking-factory --body "<designer app id>"
+gh secret set FACTORY_DESIGNER_PRIVATE_KEY --repo yousuf64/booking-factory < path/to/designer.private-key.pem
+gh variable set FACTORY_DESIGNER_BOT --repo yousuf64/booking-factory --body "booking-factory-designer[bot]"
+```
+
+The bot name must match the app's slug exactly: the router counts the spec's question rounds by it.

@@ -2,7 +2,7 @@
 
 The state of the agentic software factory POC: what's built, what's decided, what's been proven, and what's next. **Update this file at the end of each piece of work.**
 
-_Last updated: 2026-12-16 (cheap checks: watchdog and unknown-command reply proven)_
+_Last updated: 2026-12-16 (slice 2 built; waiting for the designer app and the first brief)_
 
 ## In one paragraph
 
@@ -36,7 +36,7 @@ A ticket labeled `factory:ready` is implemented by a **coder** agent, checked by
 | H | Hardening groups 1–3 | ⏸ Parked; **group 1 is required before running more tickets**. M1 + H4 done early (needed for a public repo) |
 | P | Make the repo public → free branch protection | ✅ Public; fork PR workflows need approval; `main` protected |
 | 3 | First three tickets shipped: #3 cancel (PR #4), #5 create (PR #6), #7 count per room (PR #8) | ✅ Merged into `main` |
-| 2 | Slice 2: brief → spec agent (questions to a person) → architect (ADRs, human gate) → planner (tickets) | ⬜ Not started |
+| 2 | Slice 2: brief → spec agent (questions to a person) → architect (ADRs, human gate) → planner (tickets) | 🟡 Built on `main` (`a80e9d7`), router rules tested locally (28 cases); needs the designer app, then the demo brief |
 
 ## Test matrix (slice 1, on real tickets)
 
@@ -59,6 +59,24 @@ A ticket labeled `factory:ready` is implemented by a **coder** agent, checked by
 | Permission check (M1) on real runs | ✅ | `/code` on PRs #6 and #8 passed the write-permission lookup with the workflow token |
 | Unknown slash command gets a reply | ✅ | `/foo` on PR #2 → "`/foo` isn't a factory command…", no agent run. The first two tries failed to post: commenting on a PR needs `pull-requests: write` (GraphQL and REST alike), fixed in `0206d20`. |
 
+## Slice 2 (briefs)
+
+How it works: a person labels an issue `factory:brief` → **spec** asks questions on the brief (at most 2 rounds), then writes `docs/specs/brief-<n>.md` and opens one design PR on `factory/brief-<n>` → **you approve** → **architect** adds ADRs and an Architecture section → **you approve** → **planner** writes `docs/plans/brief-<n>.md` → **you merge** → `factory-plan.yml` creates the tickets (`factory:planned`) → you mark them `factory:ready`. Details in the contract (v2).
+
+| Behaviour | Status | Evidence |
+|---|---|---|
+| Router rules for briefs (labels, answers, approvals as gates, early approval, stale approval, commands on briefs) and slice-1 regressions | ✅ Local | 28 cases with a stubbed `gh` |
+| Plan check and ticket creation (validation, dependencies, no duplicates on re-run) | ✅ Local | stubbed `gh`; found and fixed two parsing bugs |
+| Guard allowlist per role, `..` paths blocked | ✅ Local | hook tests |
+| Brief → spec questions → answer → spec + design PR | ⬜ | demo brief |
+| Approval → architect → approval → planner | ⬜ | demo brief |
+| Early approval (stage hasn't pushed) → reply, nothing starts | ⬜ | |
+| Request changes on the design PR → same role revises | ⬜ | |
+| Merge → tickets created with dependencies | ⬜ | demo brief |
+| Planned tickets → coder → merged (needs hardening group 1 first) | ⬜ | |
+
+Demo brief: **"Let people book recurring meetings."**
+
 ## Decisions log
 
 | Date | Decision | Why |
@@ -78,6 +96,11 @@ A ticket labeled `factory:ready` is implemented by a **coder** agent, checked by
 | 2026-12-16 | **Branch protection on `main`**: PR required, 1 approval from someone with write access (bots' approvals don't count), stale approvals dismissed, last-push approval, CI `checks` + `e2e` required and branch up to date, no force push/deletion; **not enforced for admins** | Bots can't push to or merge into `main`; closes the stale-CI gap; admin (the user) keeps an emergency path |
 | 2026-12-16 | Guard check compares the branch's **diff against `main`**, not before/after the run | Merging `main` into a branch brought in `main`'s own workflow changes and falsely flagged two coder runs (#5 r2, #7 r1) |
 | 2026-12-16 | Router **replies** when a slash command on a factory ticket isn't one (`/coder` → "isn't a factory command"); no suggestions | A typo shouldn't fail silently; kept simple on purpose |
+| 2026-12-16 | **Slice 2 design: one design PR per brief**; spec, architect and planner write files into it; a person's PR approval is the gate between stages; merging creates the tickets | Reuses slice 1's mechanics (branches, reviews, branch protection, router, sessions); every design decision is reviewable as a diff |
+| 2026-12-16 | **Tickets are created by a script from the merged plan file**, not by the planner agent | Exactly what the person approved gets created; agents report, code moves state |
+| 2026-12-16 | **One designer app** for spec, architect and planner | No design role approves anything, so separate identities would only add setup |
+| 2026-12-16 | Design roles get a **write allowlist** (guard hook + diff check), no npm, Bash limited to git/gh | Least privilege from the start (part of hardening group 1's tool narrowing) |
+| 2026-12-16 | Slice 2 can run before hardening group 1; **planned tickets wait for group 1** before being marked ready | Design roles never run code; the coder does |
 | 2026-12-16 | Router gets **`pull-requests: write`** | Needed to reply on PRs; safe because workflow tokens may not approve PRs in this repo (checked) and router code is read from `main` only |
 | 2026-12-16 | **Make the repo public** to get branch protection without GitHub Pro; first fix M1 (write permission for person-driven actions) and H4 (ignore fork PRs), and scan for secrets | Public exposes reviews/forks to anyone; secrets scan of git history, 41 artifacts, 68 run logs: clean |
 
@@ -93,6 +116,7 @@ A ticket labeled `factory:ready` is implemented by a **coder** agent, checked by
 
 ## Next
 
-1. Hardening group 1 (tool narrowing, reviewer isolation, guard as a required CI job, `needs-human` as a real stop), plus merge/close handling (M6) and the "update open PRs when `main` moves" rule.
-2. Remaining matrix: reviewer-bot changes (write a ticket with a deliberate gap), CI-fix (when it happens). Round limit stays covered by the stubbed router tests.
-3. Slice 2: spec → architect → planner.
+1. **Slice 2 live run:** create the designer app (`docs/factory-setup.md` §5), then run the demo brief through to tickets.
+2. Hardening group 1 (tool narrowing, reviewer isolation, guard as a required CI job, `needs-human` as a real stop), plus merge/close handling (M6) and the "update open PRs when `main` moves" rule.
+3. Remaining slice-1 matrix: reviewer-bot changes (write a ticket with a deliberate gap), CI-fix (when it happens). Round limit stays covered by the stubbed router tests.
+4. Console: a Briefs lane (design stages, "waiting for your answers").

@@ -1,4 +1,4 @@
-# Factory contract · v1 (event-driven)
+# Factory contract · v2 (event-driven, with briefs)
 
 The interface between the factory's workflows, its agents and the console. The console stores nothing, so it can only show what the factory leaves in GitHub in these shapes. Change this file together with the workflows.
 
@@ -12,6 +12,7 @@ Agents never start each other and never decide what happens next. Each role does
 |---|---|---|
 | coder | `FACTORY_CODER_BOT` | push branches, open PRs, comment |
 | reviewer | `FACTORY_REVIEWER_BOT` | approve / request changes, comment; **cannot push** |
+| spec, architect, planner | `FACTORY_DESIGNER_BOT` (one app for the three) | push `factory/brief-<n>`, open the design PR, comment; never review |
 | workflows | `github-actions[bot]` | labels, stop comments, dispatching agent runs |
 
 Setup: `docs/factory-setup.md`.
@@ -32,6 +33,21 @@ Setup: `docs/factory-setup.md`.
 | comment `/code …` | collaborator | | **coder** (`comment`, comment as instruction) |
 | comment `/review` | collaborator | open PR | **reviewer** (`comment`) at the PR head |
 
+### Briefs (design PR on `factory/brief-<n>`)
+
+| Event | From | Condition | Action |
+|---|---|---|---|
+| issue labeled `factory:brief` | a person | not also `factory:ready` | **spec** r1 (`brief`), `stage/spec` |
+| comment on the brief | a person | `stage/spec`, the spec has asked at least once | **spec** (`answer`, comment as instruction), round = question rounds + 1; removes `needs-answers` |
+| review **approved** on the design PR | a person | on the PR head; the current stage pushed to its paths since the person's previous approval (or since `main`) | next role (`approved`): spec → **architect**, architect → **planner**; moves the stage label |
+| review **approved** | a person | the stage hasn't pushed new work | reply on the PR, nothing starts |
+| review **approved** | a person | `stage/planner` | nothing: merging creates the tickets |
+| review **changes requested** on the design PR | a person | | the current stage's role again (`human_review`, review text as instruction) |
+| design PR merged (push to `main` touching `docs/plans/brief-<n>.md`) | | | `factory-plan.yml` creates the plan's tickets, labeled `factory:planned`; brief gets `factory:planned` |
+| `/code`, `/review` on a brief or design PR | | | reply: commands are for tickets |
+
+Stage paths: spec `docs/specs/`, architect `docs/adr/` or `docs/specs/` (its Architecture section), planner `docs/plans/`. Earlier approvals show as `DISMISSED` after a push (branch protection), and still count as "the previous approval". Labeling a ticket `factory:ready` is refused on a brief.
+
 **Round** = number of "changes requested" reviews on the PR (by the reviewer bot or a person), plus 1. The **round limit** counts only the reviewer bot's requests.
 `FACTORY_PAUSED=true` (repo variable) turns every action into a skip.
 
@@ -45,6 +61,10 @@ Setup: `docs/factory-setup.md`.
 | `factory:approved` | Reviewer approved; waiting for a person to merge | router |
 | `factory:needs-human` | Agents stopped; a person must decide | router, agent workflow, watchdog |
 | `factory:done` | Merged | person / merge |
+| `factory:brief` | A brief for the design roles | a person |
+| `factory:stage/spec` · `stage/architect` · `stage/planner` | Which design stage a brief is in | router |
+| `factory:needs-answers` | The spec asked questions on the brief; reply there | agent workflow (removed by the router on reply) |
+| `factory:planned` | Ticket created from a merged plan (or a brief whose plan was merged); mark `factory:ready` to start | plan workflow |
 
 Agents never set labels.
 
@@ -52,6 +72,8 @@ Agents never set labels.
 
 - Branch `factory/<issue>`; the thread number is the issue number, also for its PR.
 - PR body contains `Closes #<issue>` and the sections **Summary**, **Assumptions**, **Tests**.
+- Briefs: branch `factory/brief-<brief>`, one design PR with `Refs #<brief>` (never `Closes`): `docs/specs/brief-<n>.md`, new ADRs in `docs/adr/`, `docs/plans/brief-<n>.md`.
+- Plan front matter: `brief: <n>` and `tickets: [{key: T1, title, depends_on: [earlier keys], body}]`; `body` needs an `## Acceptance criteria` section. Checked by `.factory/scripts/plan-tickets.sh check`. Created tickets carry `<!-- factory-plan: brief-<n>/<key> -->`, so a re-run never duplicates them, plus a **Depends on** line.
 - Reviews by the reviewer bot start with `**Reviewer · round <n>**`; a final-round request for changes adds a **For a person** section.
 
 ## Agent run name
@@ -71,7 +93,7 @@ Name `factory-route-<thread>-<run_id>` · `route.json`:
   "route_run": "4955…", "event": "workflow_run", "sender": "…" }
 ```
 
-`action` is `dispatch`, `label` or `skip`. Skips about a known ticket are recorded too.
+`action` is `dispatch`, `label`, `reply` (a comment only, on `comment_on`) or `skip`. Skips about a known ticket are recorded too.
 
 ## Agent run record (artifact)
 
@@ -87,8 +109,9 @@ Name `factory-run-<thread>-<role>-<run_id>` · `record.json`:
 ```
 
 - `outcome`: `ok` | `stopped` | `skipped` (stale commit or no PR)
-- `failure` (when stopped): `setup` | `blocked` | `no_push` | `no_pr` | `no_review` | `guard_violation` | `max_turns` | `error`
-- `report`: the agent's structured output (coder: `outcome` pushed/no_change/blocked, `blocked_reason`, `summary`; reviewer: `blocking`, `summary`)
+- `failure` (when stopped): `setup` | `blocked` | `no_push` | `no_pr` | `no_review` | `no_questions` | `guard_violation` | `max_turns` | `error`
+- `report`: the agent's structured output (coder, architect, planner: `outcome` pushed/no_change/blocked, `blocked_reason`, `summary`; spec: the same plus `questions`; reviewer: `blocking`, `summary`)
+- A spec run that reports `questions` must have commented on the brief (else `no_questions`); it ends `ok` and the workflow adds `factory:needs-answers`.
 
 ## Trace (artifact)
 
@@ -96,7 +119,7 @@ Name `factory-run-<thread>-<role>-<run_id>` · `record.json`:
 
 ## Roles
 
-One file per role, `.claude/agents/<role>.md`, usable as a local Claude Code subagent too. Native frontmatter fields (`model`, `tools`, `hooks`, `maxTurns`) are used as is; `factory:` holds what Claude Code has no field for (`allow` → `--allowedTools`, `playwright`, `output_schema` → `--json-schema`). The agent workflow reads role files, hooks and config **from `main` only** and runs the role with `--agents <file> --agent <role>`, which also takes precedence over the PR branch's `.claude/agents/`.
+One file per role, `.claude/agents/<role>.md`, usable as a local Claude Code subagent too. Native frontmatter fields (`model`, `tools`, `hooks`, `maxTurns`) are used as is; `factory:` holds what Claude Code has no field for (`allow` → `--allowedTools`, `playwright`, `node` (false: skip `npm ci`), `write_paths` (the only paths the role may change), `output_schema` → `--json-schema`). The agent workflow reads role files, hooks and config **from `main` only** and runs the role with `--agents <file> --agent <role>`, which also takes precedence over the PR branch's `.claude/agents/`.
 
 `tools` must include `StructuredOutput`, or the run's report silently disappears.
 
@@ -111,8 +134,8 @@ One file per role, `.claude/agents/<role>.md`, usable as a local Claude Code sub
 
 ## Safety nets
 
-- **Guard hook** (`.factory/hooks/guard.sh`, PreToolUse on Edit/Write): blocks edits to `.github/`, `.claude/`, `.factory/` (except notes) and the dependency files.
-- **Guard check** after every run: the same rule on the branch's diff against `main` (what the PR would change; main's own changes merged into the branch don't count), plus a secret scan. A violation stops the ticket.
+- **Guard hook** (`.factory/hooks/guard.sh`, PreToolUse on Edit/Write): blocks edits to `.github/`, `.claude/`, `.factory/` (except notes) and the dependency files, and any path with `..`. Roles with `write_paths` may only change files under those paths.
+- **Guard check** after every run: the same rules on the branch's diff against `main` (what the PR would change; main's own changes merged into the branch don't count), plus a secret scan. A violation stops the ticket.
 - **Fact check** after every run: the agent's report against GitHub (pushed → head changed and a PR exists; reviewed → a review by the reviewer bot on the requested commit).
 - **Watchdog** (`factory-watchdog.yml`): agent runs that failed or were cancelled without recording themselves → `needs-human`.
 
