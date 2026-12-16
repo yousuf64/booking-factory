@@ -4,11 +4,12 @@
 # Input (env): GITHUB_EVENT_NAME, GITHUB_EVENT_PATH, REPO, CODER_BOT, REVIEWER_BOT,
 #              DESIGNER_BOT, MAX_ROUNDS, MAX_CI_FIXES, MAX_QUESTIONS, PAUSED
 # Output: one JSON decision on stdout:
-#   { action: dispatch|label|reply|skip, rule, reason, thread, role, round, trigger, sha, ci_run,
-#     note, add: [labels], remove: [labels], comment, comment_on }
+#   { action: dispatch|label|reply|rerun|skip, rule, reason, thread, role, round, trigger, sha, ci_run,
+#     note, add: [labels], remove: [labels], comment, comment_on, run (rerun: a CI run id) }
 # or, when one event leads to several actions (briefs in delivery):
 #   { action: batch, rule, reason, thread, items: [ { thread, add, remove, comment, close,
-#     create_branch, dispatch: {role, round, trigger, sha, note}, merge: {pr, sha},
+#     create_branch, create_issue: {title, body, labels} (the item's thread becomes the new issue),
+#     dispatch: {role, round, trigger, sha, ci_run, note, session_from}, merge: {pr, sha},
 #     update_branch: {pr, sha}, on_conflict: {role, round, trigger, note}, open_pr: {head, base, title, body} } ] }
 # The workflow carries the decision out (dispatch, labels, comment) and records it.
 # Agents never move a ticket forward; only this table does (approach B, see contract).
@@ -93,8 +94,9 @@ branch_exists() { gh api "repos/$REPO/branches/$1" --jq .name >/dev/null 2>&1; }
 
 plan_tickets() { # brief → its tickets: plan front matter on main + issue markers (no free text)
   local n=$1 fm iss
-  fm=$(gh api "repos/$REPO/contents/docs/plans/brief-$n.md?ref=main" -H "Accept: application/vnd.github.raw" \
-    | awk 'NR==1 && /^---$/ {f=1; next} f && /^---$/ {exit} f' | yq -o=json '.')
+  fm=$(gh api "repos/$REPO/contents/docs/plans/brief-$n.md?ref=main" -H "Accept: application/vnd.github.raw" 2>/dev/null \
+    | awk 'NR==1 && /^---$/ {f=1; next} f && /^---$/ {exit} f' | yq -o=json '.' 2>/dev/null || true)
+  [ -n "$fm" ] && [ "$fm" != null ] || { echo '[]'; return 0; }
   iss=$(gh api "repos/$REPO/issues?state=all&per_page=100" --paginate \
     --jq "[.[] | select(.pull_request | not) | select((.body // \"\") | contains(\"factory-plan: brief-$n/\"))
           | {number, state, labels: [.labels[].name], key: ((.body | capture(\"factory-plan: brief-$n/(?<k>T[0-9]+)\")).k)}]" | jq -sc 'add // []')
@@ -157,16 +159,25 @@ brief_step() { # brief [merged-ticket]
   local n=$1 merged=${2:-} tickets items count ready open_pr x
   tickets=$(plan_tickets "$n")
   count=$(jq length <<<"$tickets")
-  [ "$count" -gt 0 ] || skip none "brief #$n has no planned tickets"
-  items='[]'
+  items=${PRE_ITEMS:-'[]'}
   if [ -n "$merged" ]; then
     tickets=$(jq -c --argjson m "$merged" 'map(if .number == $m then .state = "closed" else . end)' <<<"$tickets")
     items=$(items_add "$items" '{thread: $t, close: true, add: ["factory:done"],
         remove: ["factory:stage/building", "factory:stage/review", "factory:approved", "factory:ready", "factory:needs-human"]}' --arg t "$merged")
   fi
+  if [ "$count" -eq 0 ]; then
+    [ "$items" != '[]' ] || skip none "brief #$n has no planned tickets"
+    if [ -n "$merged" ]; then out_batch ticket_merged "#$merged merged into feature/$n (no plan): close it" "$items"
+    else out_batch feature_green "feature/$n is green again (no plan)" "$items"; fi
+    exit 0
+  fi
   if has_label "$(labels_of "$n")" factory:needs-human; then
     [ "$items" != '[]' ] || skip needs_human "brief #$n is waiting for a person"
     out_batch ticket_merged "ticket #$merged merged; brief #$n waits for a person, so nothing new starts" "$items"; exit 0
+  fi
+  if [ -z "${PRE_ITEMS:-}" ] && has_label "$(labels_of "$n")" factory:ci-red; then
+    [ "$items" != '[]' ] || skip ci_red "feature/$n is red: no new tickets until it is green"
+    out_batch ticket_merged "#$merged merged; feature/$n is red, so nothing new starts" "$items"; exit 0
   fi
   if [ "$count" -ge 2 ] && ! branch_exists "feature/$n"; then
     items=$(items_add "$items" '{thread: $t, create_branch: $b}' --arg t "$n" --arg b "feature/$n")
@@ -190,9 +201,113 @@ Closes #$n")
     fi
   fi
   [ "$items" != '[]' ] || skip none "brief #$n: nothing to start (waiting for running tickets)"
-  local rule=brief_build; [ -n "$merged" ] && rule=ticket_merged
+  local rule=brief_build; [ -n "$merged" ] && rule=ticket_merged; [ -n "${PRE_ITEMS:-}" ] && rule=feature_green
   out_batch "$rule" \
     "brief #$n: ${merged:+#$merged merged; }$(jq length <<<"$ready") ticket(s) ready" "$items"
+}
+
+
+# ── Post-merge red (CI on main or a feature branch after a merge) ─────────────────────────
+# Attempt 1 red → rerun the failed jobs once. Green on the rerun → a flake: file an issue.
+# Still red → the PR whose merge broke the branch. A factory ticket's PR → a fix issue for the
+# coder, resuming that ticket's session; anything else → an issue for a person. A branch that
+# was already red is left alone, unless the merge that kept it red was the fix itself.
+prev_push_ci() { # branch run-id → conclusion of the previous finished push CI run on the branch
+  gh run list --repo "$REPO" --workflow CI --branch "$1" --event push --limit 20 \
+    --json databaseId,status,conclusion \
+    --jq "[.[] | select(.databaseId < $2 and .status == \"completed\" and .conclusion != \"cancelled\" and .conclusion != \"skipped\")][0].conclusion // \"\""
+}
+culprit_pr() { # sha → {number, head} of the merged PR whose merge commit is sha
+  gh api "repos/$REPO/commits/$1/pulls" \
+    --jq "[.[] | select(.merged_at != null and .merge_commit_sha == \"$1\") | {number, head: .head.ref}][0] // empty"
+}
+open_issue_with() { # marker → number of an open issue whose body has it
+  gh api "repos/$REPO/issues?state=open&per_page=100" \
+    --jq "[.[] | select(.pull_request | not) | select((.body // \"\") | contains(\"$1\")) | .number][0] // empty"
+}
+post_merge_ci() { # branch sha conclusion run-url
+  local br=$1 sha=$2 conc=$3 url=$4 run attempt b items prev pr t mk title body
+  case "$br" in main|feature/*) ;; *) skip none "push CI on $br" ;; esac
+  run=$(ev .workflow_run.id); attempt=$(ev '.workflow_run.run_attempt // 1')
+  b=$(feature_thread_of_branch "$br" || true)
+  THREAD=$b
+  [ "$PAUSED" = true ] && skip paused "factory is paused"
+  case "$conc" in
+    success)
+      if [ "$attempt" -gt 1 ]; then
+        mk="factory-ci-flake: run-$run"
+        [ -z "$(open_issue_with "$mk")" ] || skip none "flake on run $run already filed"
+        items=$(items_add '[]' '{thread: $t, create_issue: {title: $title, labels: ["factory:crew"], body: $body}}' \
+          --arg t "$b" --arg title "Flaky CI on $br (${sha:0:7})" \
+          --arg body "CI failed on \`$br\` at $sha and passed when the factory reran the failed jobs, so the failure was not caused by the change: a test or a step is flaky.
+
+Run (attempt 1 failed, attempt $attempt passed): $url
+
+Nothing was changed. To have the coder fix the flaky test, add a description of what to fix and label this issue \`factory:ready\`.
+
+<!-- $mk -->")
+        out_batch ci_flake "CI on $br failed, then passed on rerun: a flake" "$items"; exit 0
+      fi
+      [ -n "$b" ] || skip none "CI green on $br"
+      has_label "$(labels_of "$b")" factory:ci-red || skip none "CI green on $br"
+      # The feature branch is green again: the brief carries on with its ready tickets.
+      PRE_ITEMS=$(items_add '[]' '{thread: $t, remove: ["factory:ci-red"],
+          comment: ("**Factory** · CI is green again on `" + $br + "`: tickets carry on.")}' --arg t "$b" --arg br "$br")
+      brief_step "$b"; exit 0 ;;
+    failure|timed_out)
+      if [ "$attempt" -le 1 ]; then
+        out rerun ci_rerun "CI $conc on $br at ${sha:0:7}: rerunning the failed jobs once to tell a flake from a break" \
+          thread="$b" run="$run"
+        exit 0
+      fi
+      pr=$(culprit_pr "$sha")
+      t=""; [ -n "$pr" ] && t=$(thread_of_branch "$(jq -r .head <<<"$pr")" || true)
+      prev=$(prev_push_ci "$br" "$run")
+      if [ "$prev" = failure ] || [ "$prev" = timed_out ]; then
+        # Already red before this merge. If this merge was the fix, the fix didn't work.
+        [ -n "$t" ] && has_label "$(labels_of "$t")" factory:ci-fix || skip ci_still_red "$br was already red before ${sha:0:7}; its fix is handled once"
+        THREAD=$t
+        items=$(items_add '[]' '{thread: $t, add: ["factory:needs-human"],
+            comment: ("**Factory** · the fix merged but CI is still red on `" + $br + "` (" + $url + "). A person needs to look.")}' \
+          --arg t "$t" --arg br "$br" --arg url "$url")
+        out_batch ci_fix_failed "the fix from #$t merged but $br is still red" "$items"; exit 0
+      fi
+      items='[]'
+      [ -n "$b" ] && items=$(items_add "$items" '{thread: $t, add: ["factory:ci-red"],
+          comment: ("**Factory** · CI is red on `" + $br + "` after a merge (" + $url + "). No new tickets start until it is green again.")}' \
+        --arg t "$b" --arg br "$br" --arg url "$url")
+      mk="factory-ci-red: $br@$sha"
+      [ -z "$(open_issue_with "$mk")" ] || skip none "red CI on $br at ${sha:0:7} already filed"
+      if [ -z "$t" ]; then
+        # Not a factory ticket's merge: no coder owns it, so a person decides.
+        if [ -n "$pr" ]; then title="CI red on $br after PR #$(jq -r .number <<<"$pr")"; else title="CI red on $br at ${sha:0:7}"; fi
+        items=$(items_add "$items" '{thread: $t, create_issue: {title: $title, labels: ["factory:needs-human"], body: $body}}' \
+          --arg t "$b" --arg title "$title" \
+          --arg body "CI is red on \`$br\` at $sha, and stayed red when the factory reran the failed jobs.
+
+Run: $url
+
+The commit isn't the merge of a factory ticket, so no coder owns it. Fix it, or describe the fix here and label this issue \`factory:ready\` for the coder.
+
+<!-- $mk -->")
+        out_batch ci_red_human "CI red on $br at ${sha:0:7}, not from a factory ticket" "$items"; exit 0
+      fi
+      title="Fix CI on $br after #$t"
+      body="CI is red on \`$br\` after PR #$(jq -r .number <<<"$pr") (ticket #$t) was merged at $sha, and stayed red when the factory reran the failed jobs.
+
+Run: $url
+
+The coder who made #$t fixes it on a new branch into \`$br\`; the fix goes through CI and review like any ticket.
+
+<!-- $mk -->
+<!-- factory-ci-fix: base=$br from=$t -->"
+      items=$(items_add "$items" '{thread: $t, create_issue: {title: $title, labels: ["factory:ci-fix", "factory:stage/building"], body: $body},
+          dispatch: {role: "coder", round: "1", trigger: "ci_red_branch", ci_run: $url, session_from: $from}}' \
+        --arg t "$t" --arg title "$title" --arg body "$body" --arg from "$t" --arg url "$url")
+      THREAD=$t
+      out_batch ci_red_fix "CI red on $br after ticket #$t merged: its coder fixes it" "$items"; exit 0 ;;
+    *) skip none "CI $conc on $br" ;;
+  esac
 }
 
 THREAD=""
@@ -233,13 +348,7 @@ case "$GITHUB_EVENT_NAME" in
     CONC=$(ev .workflow_run.conclusion); RUN_URL=$(ev .workflow_run.html_url)
     AUTHOR=$(ev '.workflow_run.head_commit.author.name // ""')
     if [ "$(ev .workflow_run.event)" = push ]; then
-      # CI on a feature branch itself (after a ticket merge): red means the tickets broke each
-      # other, so the brief stops starting tickets until a person looks.
-      THREAD=$(feature_thread_of_branch "$BR" || true)
-      [ -n "$THREAD" ] || skip none "push CI on $BR"
-      [ "$CONC" = failure ] || skip none "CI $CONC on $BR"
-      out label feature_red "CI red on $BR after a merge" thread="$THREAD" add="factory:needs-human" \
-        comment="**Factory** · CI is red on \`$BR\` after a ticket merge ($RUN_URL): merged tickets break each other. No more tickets start until a person fixes it (e.g. \`/code …\` on the ticket that caused it) and removes \`factory:needs-human\`."
+      post_merge_ci "$BR" "$SHA" "$CONC" "$RUN_URL"
       exit 0
     fi
     THREAD=$(any_thread_of_branch "$BR" || true)

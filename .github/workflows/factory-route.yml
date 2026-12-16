@@ -31,7 +31,7 @@ permissions:
   contents: write   # POST /dispatches
   issues: write     # stage labels and stop comments
   pull-requests: write  # replies on PRs (workflow tokens may not approve PRs in this repo)
-  actions: read     # count earlier CI-fix runs
+  actions: write    # count earlier CI-fix runs; rerun failed CI jobs once (post-merge red)
 
 jobs:
   route:
@@ -81,11 +81,11 @@ jobs:
           APP_TOKEN: ${{ steps.app.outputs.token }}
         run: |
           D=out/route.json
-          dispatch() { # thread role round trigger sha ci_run note
+          dispatch() { # thread role round trigger sha ci_run note [session_from]
             gh api "repos/$REPO/dispatches" -f event_type=factory-agent \
               -f "client_payload[role]=$2" -f "client_payload[thread]=$1" -f "client_payload[round]=$3" \
               -f "client_payload[trigger]=$4" -f "client_payload[sha]=$5" -f "client_payload[ci_run]=$6" \
-              -f "client_payload[note]=$7" -f "client_payload[route_run]=$GITHUB_RUN_ID"
+              -f "client_payload[note]=$7" -f "client_payload[session_from]=${8:-}" -f "client_payload[route_run]=$GITHUB_RUN_ID"
             echo "→ dispatched $2 · #$1 · r$3 ($4)" >> "$GITHUB_STEP_SUMMARY"
           }
           flag() { # thread reason
@@ -93,8 +93,16 @@ jobs:
             gh api "repos/$REPO/issues/$1/comments" -f body="**Factory** · $2. A person needs to look. Run: $GITHUB_SERVER_URL/$REPO/actions/runs/$GITHUB_RUN_ID" >/dev/null
           }
           apply_item() {
-            local I="$1" T B SHA PR
+            local I="$1" T B SHA PR URL
             T=$(jq -r .thread <<<"$I")
+            # A new issue (flake, CI red): the rest of the item (labels, dispatch) is about it.
+            if [ "$(jq -r '.create_issue // empty | length' <<<"$I")" != "" ]; then
+              URL=$(gh issue create --repo "$REPO" --title "$(jq -r .create_issue.title <<<"$I")" \
+                --body "$(jq -r .create_issue.body <<<"$I")" \
+                $(jq -r '.create_issue.labels[]? | "--label " + .' <<<"$I")) || { echo "::error::couldn't create the issue"; return 1; }
+              T=${URL##*/}
+              echo "→ opened issue #$T" >> "$GITHUB_STEP_SUMMARY"
+            fi
             for l in $(jq -r '.remove[]?' <<<"$I"); do gh issue edit "$T" --repo "$REPO" --remove-label "$l" >/dev/null 2>&1 || true; done
             for l in $(jq -r '.add[]?' <<<"$I"); do gh issue edit "$T" --repo "$REPO" --add-label "$l"; done
             C=$(jq -r '.comment // ""' <<<"$I"); TO=$(jq -r '.comment_on // .thread' <<<"$I")
@@ -137,7 +145,12 @@ jobs:
             fi
             if [ "$(jq -r '.dispatch // empty | length' <<<"$I")" != "" ]; then
               dispatch "$T" "$(jq -r .dispatch.role <<<"$I")" "$(jq -r .dispatch.round <<<"$I")" "$(jq -r .dispatch.trigger <<<"$I")" \
-                "$(jq -r '.dispatch.sha // ""' <<<"$I")" "$(jq -r '.dispatch.ci_run // ""' <<<"$I")" "$(jq -r '.dispatch.note // ""' <<<"$I")"
+                "$(jq -r '.dispatch.sha // ""' <<<"$I")" "$(jq -r '.dispatch.ci_run // ""' <<<"$I")" "$(jq -r '.dispatch.note // ""' <<<"$I")" \
+                "$(jq -r '.dispatch.session_from // ""' <<<"$I")"
+            fi
+            R=$(jq -r '.run // ""' <<<"$I")
+            if [ "$(jq -r '.action // ""' <<<"$I")" = rerun ] && [ -n "$R" ]; then
+              gh run rerun "$R" --repo "$REPO" --failed && echo "→ reran the failed jobs of run $R" >> "$GITHUB_STEP_SUMMARY"
             fi
           }
           jq -r '"## Routed #\(.thread): \(.action) · \(.rule)\n\(.reason)"' $D >> "$GITHUB_STEP_SUMMARY"

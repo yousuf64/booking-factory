@@ -40,6 +40,7 @@ jobs:
       WANT_SHA: ${{ github.event.client_payload.sha }}
       CI_RUN: ${{ github.event.client_payload.ci_run }}
       ROUTE_RUN: ${{ github.event.client_payload.route_run }}
+      SESSION_FROM: ${{ github.event.client_payload.session_from }}
       REPO: ${{ github.repository }}
       # Subagents (a role's self-reviewer) always run in the foreground, so a role can't finish,
       # push or open a PR before its review is back. Parallel subagents still work.
@@ -50,16 +51,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           [[ "$THREAD" =~ ^[0-9]+$ && "$ROUND" =~ ^[0-9]+$ ]] || { echo "::error::bad thread/round"; exit 1; }
+          [[ -z "$SESSION_FROM" || "$SESSION_FROM" =~ ^[0-9]+$ ]] || { echo "::error::bad session_from"; exit 1; }
           # Branch and base come from GitHub facts, not the payload:
           # - a brief's own thread (final pass): its feature branch, into main
           # - a ticket from a brief whose feature branch exists: factory/<n>, into feature/<brief>
+          # - a CI fix (post-merge red): factory/<n> into the branch that went red, from the
+          #   router's marker on an issue the router opened (github-actions[bot])
           # - anything else: factory/<n> into main; design roles: factory/brief-<n> into main
           BASE=main; KIND=ticket
           case "$ROLE" in
             coder|reviewer)
-              INFO=$(gh issue view "$THREAD" --repo "$REPO" --json labels,body)
+              INFO=$(gh issue view "$THREAD" --repo "$REPO" --json labels,body,author)
+              FIX=$(jq -r 'select(.author.login == "github-actions" or .author.login == "app/github-actions")
+                | [(.body // "") | match("factory-ci-fix: base=(main|feature/[0-9]+) ").captures[0].string][0] // empty' <<<"$INFO")
               if jq -e '[.labels[].name] | index("factory:brief") != null' >/dev/null <<<"$INFO"; then
                 BRANCH="feature/$THREAD"; KIND=feature
+              elif [ -n "$FIX" ] && jq -e '[.labels[].name] | index("factory:ci-fix") != null' >/dev/null <<<"$INFO"; then
+                BRANCH="factory/$THREAD"; BASE="$FIX"; KIND=ci_fix
               else
                 BRANCH="factory/$THREAD"
                 B=$(jq -r '[(.body // "") | match("factory-plan: brief-([0-9]+)/").captures[0].string][0] // empty' <<<"$INFO")
@@ -187,7 +195,10 @@ jobs:
         with:
           path: ~/.claude/projects
           key: claude-session-${{ env.THREAD }}-${{ env.ROLE }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: claude-session-${{ env.THREAD }}-${{ env.ROLE }}-
+          # A CI fix resumes the session of the ticket whose merge broke the branch.
+          restore-keys: |
+            claude-session-${{ env.THREAD }}-${{ env.ROLE }}-
+            claude-session-${{ github.event.client_payload.session_from || env.THREAD }}-${{ env.ROLE }}-
 
       - name: Build context and arguments
         id: prep
@@ -223,6 +234,7 @@ jobs:
             case "$KIND" in
               brief_ticket) echo "- part of a brief: this ticket's PR goes into the brief's feature branch ($BASE); the factory merges it after CI and the reviewer approve" ;;
               feature) echo "- this thread is a brief in delivery: the PR is the feature PR ($BRANCH → main) carrying all its tickets (final pass)" ;;
+              ci_fix) echo "- this thread is a CI fix: CI went red on $BASE after a merge; the fix PR goes into $BASE${SESSION_FROM:+ (you made ticket #$SESSION_FROM, whose merge broke it)}" ;;
             esac
             echo "- PR: $PR_NUMBER (0 = none yet)"
             echo "- commit: ${WANT_SHA:-$HEAD}"

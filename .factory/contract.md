@@ -57,7 +57,22 @@ Setup: `docs/factory-setup.md`.
 | ticket PR **merged** into `feature/<brief>` | anyone | ticket branch `factory/<n>` | close the ticket (`factory:done`); start tickets whose dependencies are now all closed; after the last one, open the **feature PR** `feature/<brief>` → `main` (`Closes #<brief>`) |
 | review **approved** by the reviewer bot on a PR into `feature/*` | reviewer bot | on the PR head | up to date: **the factory merges it** (squash); behind: update the PR from its base first (conflict → **coder** resolves) |
 | CI green after only GitHub-made merges (committer `web-flow`) since the reviewer's verdict | | | no new review: PR into `feature/*` → merge; PR into `main` with `factory:approved` → nothing |
-| CI on a **push** to `feature/*` | | red | brief gets `needs-human`; no more tickets start |
+| CI on a **push** to `feature/*` | | red | see *Post-merge red* below; the brief gets `factory:ci-red` and no more tickets start |
+| CI on a **push** to `feature/*` | | green, brief has `factory:ci-red` | remove `factory:ci-red`; start ready tickets again |
+
+### Post-merge red (CI on a push to `main` or `feature/*`)
+
+No PR owns a branch that goes red after a merge, so the router triages it by fixed rules (no agent reads the logs to decide):
+
+| Event | Condition | Action |
+|---|---|---|
+| CI **failure** on a push, attempt 1 | | rerun the failed jobs once |
+| CI **success**, attempt 2+ | | a **flake**: open a "Flaky CI" issue (`factory:crew`, marker `factory-ci-flake: run-<id>`); no code changes. A person labels it `factory:ready` to have it fixed |
+| CI **failure**, attempt 2+ | the commit is the merge of a factory ticket's PR (`factory/<t>`), the previous push CI on the branch was green | open a **CI fix** issue (`factory:ci-fix`, markers `factory-ci-red: <branch>@<sha>` and `factory-ci-fix: base=<branch> from=<t>`) and start **coder** r1 (`ci_red_branch`) on it, resuming ticket #<t>'s coder session. The fix PR goes into the red branch and follows the normal ticket path |
+| CI **failure**, attempt 2+ | not a factory ticket's merge (a person's push, a feature PR into `main`) | open an issue for a person (`factory:needs-human`) |
+| CI **failure**, attempt 2+ | the branch was already red before this push | nothing, unless this push was the CI fix itself: then the fix issue gets `needs-human` |
+
+The runner takes a CI fix's base branch from the router's marker, and only on an issue opened by `github-actions[bot]` with `factory:ci-fix`.
 | CI green on the feature PR | | | **reviewer** on the brief's thread: the **final pass** (spec requirement table, cross-ticket consistency) |
 | final pass approves / requests changes | reviewer bot | | `factory:approved` on the brief (a person reviews and merges into `main`) / the **brief's coder** fixes on `feature/<brief>` (rounds and limit as for tickets) |
 
