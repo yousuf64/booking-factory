@@ -4,15 +4,15 @@
 
 The common thread: the factory currently **assumes** agents follow the rules instead of **enforcing** them.
 
-## Decision needed first
+## Branch protection: done (2026-12-16)
 
-- **Branch protection for `main`.** Not available for a private repo on GitHub Free (`403: Upgrade to GitHub Pro`). Options: GitHub Pro, or a paid organization. Without it, an agent with push access can write to `main`, which holds the trusted router, roles and guard.
+The repo was made public, so `main` is now protected (PR + a person's approval + green, up-to-date CI; not enforced for admins). Bots can no longer push to or merge into `main`. C1 is mitigated; narrowing the coder's tools is still worth doing.
 
 ## Group 1 · make the rules enforceable
 
 | # | Finding | Fix |
 |---|---|---|
-| C1 | `main` unprotected; coder tools include `Bash(git:*)` and `Bash(gh pr:*)` → it can push to `main` or `gh pr merge` | Branch protection (above). Narrow coder tools: explicit `gh pr create/view/comment/diff` (no merge), specific git verbs, pushes only to `factory/<n>`, no blanket `npx`. Until protection exists: after every run, check that `main` didn't move. |
+| C1 🟡 mitigated by branch protection | `main` unprotected; coder tools include `Bash(git:*)` and `Bash(gh pr:*)` → it can push to `main` or `gh pr merge` | Branch protection (above). Narrow coder tools: explicit `gh pr create/view/comment/diff` (no merge), specific git verbs, pushes only to `factory/<n>`, no blanket `npx`. Until protection exists: after every run, check that `main` didn't move. |
 | C2 | Reviewer runs branch code and branch config with its own token: `npm ci`/tests from the PR branch, project MCP servers auto-enabled (`enableAllProjectMcpServers: true` confirmed in run logs), `CLAUDE.md`/`AGENTS.md` from the branch | Reviewer reviews the diff only: no `npm`, project/local setting sources off, project MCP off, `CLAUDE.md`/ADRs read from `main`. |
 | H1 | Guard is advisory: Bash/`npx`/`git` bypass the Edit/Write hook (coder #7 wrote files via heredocs); post-run check has gaps (300-file compare cap, misses `ghs_` app tokens, "clean" if fact collection fails); paths not normalised | Protected-path + secret check as a **required CI job** (`git diff origin/main...HEAD`); router dispatches the reviewer only when it's green. Add `.mcp.json`, `CLAUDE.md`, `AGENTS.md`, `docs/adr/**`, test configs to protected paths. |
 | H2 | `needs-human` isn't a hard stop: both apps have Issues: write (an agent could remove the label); review/command paths ignore it; queued runs don't re-check it | Drop Issues: write from both apps (comments need Pull requests: write; the router posts stop comments). Re-check `needs-human` in the runner's Snapshot step. |

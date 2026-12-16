@@ -2,7 +2,7 @@
 
 The state of the agentic software factory POC: what's built, what's decided, what's been proven, and what's next. **Update this file at the end of each piece of work.**
 
-_Last updated: 2026-12-16 (preparing to make the repo public)_
+_Last updated: 2026-12-16 (repo public, `main` protected)_
 
 ## In one paragraph
 
@@ -34,7 +34,7 @@ A ticket labeled `factory:ready` is implemented by a **coder** agent, checked by
 | 1e | Slice-1 test matrix | 🟡 Partly done (see below) |
 | 1f | Console: Overview, Board, Runs, run detail, ticket timeline; live and demo modes | ✅ Done |
 | H | Hardening groups 1–3 | ⏸ Parked; **group 1 is required before running more tickets**. M1 + H4 done early (needed for a public repo) |
-| P | Make the repo public → free branch protection | 🟡 Router hardened (M1, H4) and secrets scan clean; waiting on the visibility switch |
+| P | Make the repo public → free branch protection | ✅ Public; fork PR workflows need approval; `main` protected |
 | 2 | Slice 2: brief → spec agent (questions to a person) → architect (ADRs, human gate) → planner (tickets) | ⬜ Not started |
 
 ## Test matrix (slice 1, on real tickets)
@@ -72,14 +72,15 @@ A ticket labeled `factory:ready` is implemented by a **coder** agent, checked by
 | 2026-12-15 | Console: local, Next.js, read-only, almost stateless, refresh-based (button + interval) | No hosting, no stored state, user's own GitHub access |
 | 2026-12-16 | Hardening findings parked; work on the console | User's call; group 1 still gates more agent tickets |
 | 2026-12-16 | Track factory status in this file only (no GitHub issues for factory work) | User's call |
+| 2026-12-16 | **Branch protection on `main`**: PR required, 1 approval from someone with write access (bots' approvals don't count), stale approvals dismissed, last-push approval, CI `checks` + `e2e` required and branch up to date, no force push/deletion; **not enforced for admins** | Bots can't push to or merge into `main`; closes the stale-CI gap; admin (the user) keeps an emergency path |
 | 2026-12-16 | **Make the repo public** to get branch protection without GitHub Pro; first fix M1 (write permission for person-driven actions) and H4 (ignore fork PRs), and scan for secrets | Public exposes reviews/forks to anyone; secrets scan of git history, 41 artifacts, 68 run logs: clean |
 
 ## Open items
 
-- **Going public:** you switch visibility + set *Require approval for all outside collaborators* (Actions settings); then branch protection on `main` (PR, green CI, up to date, a person's approval; bot apps can't bypass).
 - **Unverified on a real run:** the router's new write-permission lookup with the workflow token (fails closed: skips if the lookup fails).
 - **PR #4 merged.** **Don't merge #6 as is:** combined with `main` it fails typecheck and 3 tests (semantic conflict). **#8** has a git conflict. Both need `main` merged in and fixed.
-- **Stale CI/approvals when `main` moves:** nothing re-runs CI or re-reviews open factory PRs. Fix: branch protection "require up to date" (needs Pro) or a router rule that re-runs CI on open factory PRs when `main` changes (then the existing CI-fix / review paths take over).
+- **Stale CI/approvals when `main` moves:** now *blocked* by branch protection (PR must be up to date). Bringing a PR up to date is still manual: `/code merge main…` or GitHub's *Update branch*. A router rule could do it automatically.
+- **Merging now needs a person's approval** on top of the reviewer bot's: `factory:approved` = reviewer bot approved, your turn to approve and merge.
 - **Merged tickets keep their labels** (#3 closed but still `factory:approved`): no merge/close handling yet (hardening M6).
 - **Compound Bash commands** are denied by the coder's allow list and waste turns (seen in the console).
 - Console: `npm run dev` hasn't been tried outside the preview sandbox; first live load of a ticket timeline takes ~10–15 s.
