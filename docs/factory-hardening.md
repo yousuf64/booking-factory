@@ -32,8 +32,8 @@ The common thread: the factory currently **assumes** agents follow the rules ins
 
 | # | Finding | Fix |
 |---|---|---|
-| H4 | Threads trusted by branch name; "coder commit" judged by author **name** (spoofable); forks allowed → a fork PR from `factory/5` can trigger a coder CI-fix that reads attacker-controlled logs | Require `head.repo.full_name == repo`; match PR by number from `workflow_run.pull_requests`; identify coder commits by bot account/app, not name. |
-| M1 | Person reviews have no permission check; `author_association` COLLABORATOR includes read-only | Check `GET /collaborators/{u}/permission` ≥ write. |
+| H4 ✅ fixed d10f922 | Threads trusted by branch name; "coder commit" judged by author **name** (spoofable); forks allowed → a fork PR from `factory/5` can trigger a coder CI-fix that reads attacker-controlled logs | Require `head.repo.full_name == repo`; match PR by number from `workflow_run.pull_requests`; identify coder commits by bot account/app, not name. |
+| M1 ✅ fixed d10f922 | Person reviews have no permission check; `author_association` COLLABORATOR includes read-only | Check `GET /collaborators/{u}/permission` ≥ write. |
 | M2 | Duplicate reviewer runs on the same SHA (CI re-run, `/review` + `ci_green`) inflate rounds | Snapshot skips if the bot already reviewed `WANT_SHA`. |
 | M3 | Round shown ("round 3 of max 3") counts everyone's CRs; limit counts the bot's → reviewer writes *For a person* too early | Pass both numbers, or show the limit against the bot count. |
 | M4 | CI-fix limit scans only the last 100 agent runs repo-wide and counts cancelled runs → resets on a busy repo | Query by run name since the round began, or keep a counter in a hidden PR comment. |

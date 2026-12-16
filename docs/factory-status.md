@@ -2,7 +2,7 @@
 
 The state of the agentic software factory POC: what's built, what's decided, what's been proven, and what's next. **Update this file at the end of each piece of work.**
 
-_Last updated: 2026-12-16_
+_Last updated: 2026-12-16 (preparing to make the repo public)_
 
 ## In one paragraph
 
@@ -33,7 +33,8 @@ A ticket labeled `factory:ready` is implemented by a **coder** agent, checked by
 | 1d | **Approach B:** per-role bot identities, event-driven router, fact check, guard, watchdog, contract v1 | ✅ Live on `main` |
 | 1e | Slice-1 test matrix | 🟡 Partly done (see below) |
 | 1f | Console: Overview, Board, Runs, run detail, ticket timeline; live and demo modes | ✅ Done |
-| H | Hardening groups 1–3 | ⏸ Parked; **group 1 is required before running more tickets** |
+| H | Hardening groups 1–3 | ⏸ Parked; **group 1 is required before running more tickets**. M1 + H4 done early (needed for a public repo) |
+| P | Make the repo public → free branch protection | 🟡 Router hardened (M1, H4) and secrets scan clean; waiting on the visibility switch |
 | 2 | Slice 2: brief → spec agent (questions to a person) → architect (ADRs, human gate) → planner (tickets) | ⬜ Not started |
 
 ## Test matrix (slice 1, on real tickets)
@@ -71,10 +72,12 @@ A ticket labeled `factory:ready` is implemented by a **coder** agent, checked by
 | 2026-12-15 | Console: local, Next.js, read-only, almost stateless, refresh-based (button + interval) | No hosting, no stored state, user's own GitHub access |
 | 2026-12-16 | Hardening findings parked; work on the console | User's call; group 1 still gates more agent tickets |
 | 2026-12-16 | Track factory status in this file only (no GitHub issues for factory work) | User's call |
+| 2026-12-16 | **Make the repo public** to get branch protection without GitHub Pro; first fix M1 (write permission for person-driven actions) and H4 (ignore fork PRs), and scan for secrets | Public exposes reviews/forks to anyone; secrets scan of git history, 41 artifacts, 68 run logs: clean |
 
 ## Open items
 
-- **Decision:** branch protection for `main` needs GitHub Pro or a paid org (private repo on GitHub Free can't have it).
+- **Going public:** you switch visibility + set *Require approval for all outside collaborators* (Actions settings); then branch protection on `main` (PR, green CI, up to date, a person's approval; bot apps can't bypass).
+- **Unverified on a real run:** the router's new write-permission lookup with the workflow token (fails closed: skips if the lookup fails).
 - **PR #4 merged.** **Don't merge #6 as is:** combined with `main` it fails typecheck and 3 tests (semantic conflict). **#8** has a git conflict. Both need `main` merged in and fixed.
 - **Stale CI/approvals when `main` moves:** nothing re-runs CI or re-reviews open factory PRs. Fix: branch protection "require up to date" (needs Pro) or a router rule that re-runs CI on open factory PRs when `main` changes (then the existing CI-fix / review paths take over).
 - **Merged tickets keep their labels** (#3 closed but still `factory:approved`): no merge/close handling yet (hardening M6).
