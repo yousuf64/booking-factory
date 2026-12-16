@@ -43,6 +43,10 @@
   --title-weight: 700;
   --header-bg: var(--white);
   --header-fg: var(--ink);
+  --tab-active-bg: var(--ink);
+  --tab-active-fg: var(--white);
+  --panel-bg: var(--ink);        /* "State now", "Why this ran" */
+  --panel-fg: var(--white);
 }
 
 [data-theme="brutal"] {
@@ -60,6 +64,10 @@
   --title-weight: 400;
   --header-bg: var(--ink);
   --header-fg: var(--white);
+  --tab-active-bg: var(--ink);
+  --tab-active-fg: var(--white);
+  --panel-bg: var(--ink);
+  --panel-fg: var(--white);
 }
 
 [data-theme="toned"] {
@@ -75,8 +83,12 @@
   --title-caps: none;
   --title-font: var(--font-display);
   --title-weight: 400;
-  --header-bg: var(--ink);
-  --header-fg: var(--white);
+  --header-bg: var(--white);     /* black only for lines and text, not big areas */
+  --header-fg: var(--ink);
+  --tab-active-bg: var(--grey);
+  --tab-active-fg: var(--ink);
+  --panel-bg: var(--grey);
+  --panel-fg: var(--ink);
 }
 
 * { box-sizing: border-box; }
@@ -111,7 +123,12 @@ button { font: inherit; color: var(--ink); }
 
 .tabs { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 24px; }
 .tab { display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border: var(--bw) solid var(--line-strong); border-radius: var(--radius-sm); background: var(--white); font-weight: 700; font-size: 15px; text-decoration: none; }
-.tab[aria-current="page"] { background: var(--ink); color: var(--white); border-color: var(--ink); }
+.tab[aria-current="page"] { background: var(--tab-active-bg); color: var(--tab-active-fg); border-color: var(--ink); }
+
+/* An emphasised side panel ("State now", "Why this ran") */
+.panel-strong { background: var(--panel-bg); color: var(--panel-fg); }
+.panel-strong .section-title { color: var(--panel-fg); }
+[data-theme="brutal"] .panel-strong, [data-theme="calm"] .panel-strong { box-shadow: var(--shadow); }
 
 .page { padding: 28px 0 56px; display: flex; flex-direction: column; gap: 28px; }
 .row { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
@@ -135,10 +152,8 @@ button { font: inherit; color: var(--ink); }
 [data-theme="brutal"] .tab[aria-current="page"] { box-shadow: 4px 4px 0 var(--grey-dark); }
 
 /* Toned extras: the same moves, half the distance */
-[data-theme="toned"] .header .btn, [data-theme="toned"] .header .select { box-shadow: 2px 2px 0 var(--grey-dark); }
 [data-theme="toned"] .btn:hover { background: var(--white); transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--ink); }
-[data-theme="toned"] .tab[aria-current="page"] { box-shadow: 2px 2px 0 var(--grey-dark); }
-[data-theme="toned"] .brand-mark { border-color: var(--white); }
+[data-theme="toned"] .tab[aria-current="page"] { box-shadow: var(--shadow-sm); }
 
 @media (max-width: 720px) {
   .wrap { padding: 0 16px; }

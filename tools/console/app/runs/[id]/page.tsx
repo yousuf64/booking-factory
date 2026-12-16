@@ -65,8 +65,8 @@ export default function RunPage() {
 
       <div className="row">
         <div className="grow" style={{ display: "flex", flexDirection: "column", gap: 28 }}>
-          <section className="card card-pad" style={{ background: "var(--ink)", color: "var(--white)", boxShadow: "var(--shadow)" }}>
-            <h2 className="section-title" style={{ color: "var(--white)", fontSize: 20 }}>Why this ran</h2>
+          <section className="card card-pad panel-strong">
+            <h2 className="section-title" style={{ fontSize: 20 }}>Why this ran</h2>
             {decision ? (
               <div style={{ display: "grid", gridTemplateColumns: "90px 1fr", gap: "6px 12px", fontSize: 14 }}>
                 <Field label="Event"><span className="mono" style={{ fontSize: 12 }}>{decision.event ?? "—"}</span></Field>
