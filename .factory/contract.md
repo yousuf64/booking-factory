@@ -112,7 +112,7 @@ One file per role, `.claude/agents/<role>.md`, usable as a local Claude Code sub
 ## Safety nets
 
 - **Guard hook** (`.factory/hooks/guard.sh`, PreToolUse on Edit/Write): blocks edits to `.github/`, `.claude/`, `.factory/` (except notes) and the dependency files.
-- **Guard check** after every run: the same rule on the final diff, plus a secret scan. A violation stops the ticket.
+- **Guard check** after every run: the same rule on the branch's diff against `main` (what the PR would change; main's own changes merged into the branch don't count), plus a secret scan. A violation stops the ticket.
 - **Fact check** after every run: the agent's report against GitHub (pushed → head changed and a PR exists; reviewed → a review by the reviewer bot on the requested commit).
 - **Watchdog** (`factory-watchdog.yml`): agent runs that failed or were cancelled without recording themselves → `needs-human`.
 
