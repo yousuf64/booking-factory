@@ -47,6 +47,8 @@ Setup: `docs/factory-setup.md`.
 | `/code`, `/review` on a brief or design PR | | | reply: commands are for tickets |
 | comment on the brief | a person | past `stage/spec`, or the design PR already exists | reply: use Request changes on the design PR |
 
+**Merge gate:** the required CI check `design-gate` fails on a design PR until `docs/plans/brief-<n>.md` exists and passes the plan check, so approving a stage never makes the design PR mergeable early. It passes on every other PR. If a design PR is closed or merged anyway, the next design role opens a new one for the branch.
+
 Stage paths: spec `docs/specs/`, architect `docs/adr/` or `docs/specs/` (its Architecture section), planner `docs/plans/`. Earlier approvals show as `DISMISSED` after a push (branch protection), and still count as "the previous approval". Labeling a ticket `factory:ready` is refused on a brief.
 
 **Round** = number of "changes requested" reviews on the PR (by the reviewer bot or a person), plus 1. The **round limit** counts only the reviewer bot's requests.

@@ -2,7 +2,7 @@
 
 The state of the agentic software factory POC: what's built, what's decided, what's been proven, and what's next. **Update this file at the end of each piece of work.**
 
-_Last updated: 2026-12-16 (brief #9: spec written, design PR #10 waiting for your review)_
+_Last updated: 2026-12-16 (brief #9: architecture on design PR #12; merge gate added after #10 was merged early)_
 
 ## In one paragraph
 
@@ -72,7 +72,9 @@ How it works: a person labels an issue `factory:brief` → **spec** asks questio
 | Designer app missing → stop recorded as `setup`, brief flagged | ✅ | #9 first run (app not yet installed) |
 | Brief → spec asks questions, `needs-answers`, console says "Answer" | ✅ | #9: 1 question round, 7 turns |
 | Answer → spec + design PR, `needs-approval`, console says "Review the spec" | ✅ | #9: "defaults are fine" → spec r2, resumed session, 5 turns, 76 s → PR #10 (12 requirements, 19 examples) |
-| Approval → architect → approval → planner | ⬜ | demo brief |
+| Spec approved → architect | ✅ | #9: approval on PR #10 → architect r1 → 3 ADRs (004–006) + Architecture section |
+| **Design PR merged before the plan** | ⚠️ Found a flaw | PR #10 was approvable *and* mergeable after the spec stage; merging it left the architect's ADRs on a branch with no PR (`no_pr`). Fixed: required `design-gate` check, and architect/planner open a missing design PR (PR #12, opened by the designer bot) |
+| Architecture approved → planner | ⬜ | #9, PR #12 |
 | Early approval (stage hasn't pushed) → reply, nothing starts | ⬜ | |
 | Request changes on the design PR → same role revises | ⬜ | |
 | Merge → tickets created with dependencies | ⬜ | demo brief |
@@ -104,6 +106,8 @@ Demo brief: **"Let people book recurring meetings."**
 | 2026-12-16 | **One designer app** for spec, architect and planner | No design role approves anything, so separate identities would only add setup |
 | 2026-12-16 | Design roles get a **write allowlist** (guard hook + diff check), no npm, Bash limited to git/gh | Least privilege from the start (part of hardening group 1's tool narrowing) |
 | 2026-12-16 | Slice 2 can run before hardening group 1; **planned tickets wait for group 1** before being marked ready | Design roles never run code; the coder does |
+| 2026-12-16 | **Merge gate for design PRs** (required check `design-gate`: no merge until the plan is in and valid), kept one design PR per brief | An approval satisfied branch protection, so the design PR could be merged after the first stage (#10). The user chose the gate over one PR per stage |
+| 2026-12-16 | **Design PRs must be opened by the designer bot**, never a person | A person can't approve their own PR, and their approval is both the stage gate and the merge requirement |
 | 2026-12-16 | **"Your turn" is a label** (`needs-answers`, `needs-approval`, plus existing `approved`, `needs-human`); one console function derives what to do from them | GitHub and the console agree; a brief never waits silently |
 | 2026-12-16 | Comments on a brief after the questions get a **reply** pointing to Request changes on the design PR | One clear way to steer each stage; nothing ignored silently |
 | 2026-12-16 | Router gets **`pull-requests: write`** | Needed to reply on PRs; safe because workflow tokens may not approve PRs in this repo (checked) and router code is read from `main` only |
@@ -121,7 +125,7 @@ Demo brief: **"Let people book recurring meetings."**
 
 ## Next
 
-1. **Slice 2 live run:** review the spec on PR #10, then the architecture and the plan, and merge.
+1. **Slice 2 live run:** review the architecture on PR #12, then the plan, and merge.
 2. Hardening group 1 (tool narrowing, reviewer isolation, guard as a required CI job, `needs-human` as a real stop), plus merge/close handling (M6) and the "update open PRs when `main` moves" rule.
 3. Remaining slice-1 matrix: reviewer-bot changes (write a ticket with a deliberate gap), CI-fix (when it happens). Round limit stays covered by the stubbed router tests.
 
