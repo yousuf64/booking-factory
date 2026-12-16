@@ -257,9 +257,11 @@ jobs:
           done
           FILES=""
           if [ -n "$HEAD" ] && [ "$HEAD" != "$HEAD_BEFORE" ]; then
-            BASE="${HEAD_BEFORE:-main}"
-            FILES=$(gh api "repos/$REPO/compare/$BASE...$HEAD" --jq '[.files[].filename] | join(" ")')
-            gh api "repos/$REPO/compare/$BASE...$HEAD" --jq '[.files[] | .patch // ""] | join("\n")' > "$RUNNER_TEMP/patch.txt"
+            # Check what the branch would change in main (its PR diff), not "before vs after
+            # this run": merging main into the branch brings in main's own factory changes,
+            # which must not count as the agent's.
+            FILES=$(gh api "repos/$REPO/compare/main...$HEAD" --jq '[.files[].filename] | join(" ")')
+            gh api "repos/$REPO/compare/main...$HEAD" --jq '[.files[] | .patch // ""] | join("\n")' > "$RUNNER_TEMP/patch.txt"
           fi
           { echo "pr=${PR:-0}"; echo "head=$HEAD"; echo "review=$REVIEW"; echo "commented=$COMMENTED"; echo "files=$FILES"; } >> "$GITHUB_OUTPUT"
           echo "PR ${PR:-none} · head ${HEAD_BEFORE:-none} → ${HEAD:-none} · review $REVIEW · commented $COMMENTED"
