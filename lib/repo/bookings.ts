@@ -1,3 +1,4 @@
+import type { Prisma } from "@/app/generated/prisma/client";
 import { db } from "@/lib/db";
 import type { BookingInput } from "@/lib/validation/booking";
 
@@ -6,6 +7,18 @@ import type { BookingInput } from "@/lib/validation/booking";
 
 export async function listBookings() {
   return db.booking.findMany({ orderBy: { startsAt: "asc" } });
+}
+
+// The one overlap rule (ADR-006): a confirmed booking in `room` whose range overlaps
+// [startsAt, endsAt). Touching (one ends exactly when the other starts) is allowed;
+// cancelled bookings are ignored. createBooking and createSeries both use it.
+export function overlapWhere(room: string, startsAt: Date, endsAt: Date) {
+  return {
+    room,
+    status: "confirmed",
+    startsAt: { lt: endsAt },
+    endsAt: { gt: startsAt },
+  } satisfies Prisma.BookingWhereInput;
 }
 
 type Booking = Awaited<ReturnType<typeof db.booking.create>>;
@@ -20,12 +33,7 @@ export type CreateBookingResult =
 export async function createBooking(input: BookingInput): Promise<CreateBookingResult> {
   return db.$transaction(async (tx) => {
     const conflict = await tx.booking.findFirst({
-      where: {
-        room: input.room,
-        status: "confirmed",
-        startsAt: { lt: input.endsAt },
-        endsAt: { gt: input.startsAt },
-      },
+      where: overlapWhere(input.room, input.startsAt, input.endsAt),
       orderBy: { startsAt: "asc" },
       select: { id: true },
     });
@@ -49,6 +57,21 @@ export async function countUpcomingBookings(room: string, now: Date = new Date()
   return db.booking.count({
     where: { room, status: "confirmed", startsAt: { gt: now } },
   });
+}
+
+// Every room that appears on at least one booking (any status), sorted by name, with its
+// upcoming count: the same rule as `countUpcomingBookings` (confirmed, starts after `now`).
+export async function listRoomsWithUpcoming(now: Date = new Date()) {
+  const [rooms, upcoming] = await Promise.all([
+    db.booking.findMany({ distinct: ["room"], select: { room: true }, orderBy: { room: "asc" } }),
+    db.booking.groupBy({
+      by: ["room"],
+      where: { status: "confirmed", startsAt: { gt: now } },
+      _count: { _all: true },
+    }),
+  ]);
+  const counts = new Map(upcoming.map((g) => [g.room, g._count._all]));
+  return rooms.map(({ room }) => ({ room, upcoming: counts.get(room) ?? 0 }));
 }
 
 // Cancel a booking. The status check and the write are one conditional update,

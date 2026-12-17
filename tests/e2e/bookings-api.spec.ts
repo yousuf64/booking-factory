@@ -18,7 +18,26 @@ test("POST /api/bookings creates a booking: 201 + Location", async ({ request })
   expect(res.headers()["location"]).toBe(`/api/bookings/${body.booking.id}`);
 });
 
-test("POST /api/bookings rejects invalid input with 400", async ({ request }) => {
+test("GET /api/bookings returns bookings with seriesId null for single bookings", async ({ request }) => {
+  const created = await request.post("/api/bookings", {
+    data: booking("E2E-List", "2027-03-02T09:00:00Z", "2027-03-02T10:00:00Z"),
+  });
+  expect(created.status()).toBe(201);
+  const { booking: single } = await created.json();
+
+  const res = await request.get("/api/bookings");
+  expect(res.status()).toBe(200);
+  const { bookings } = await res.json();
+  expect(bookings.length).toBeGreaterThan(0);
+  for (const b of bookings) expect(b).toHaveProperty("seriesId");
+  expect(bookings.find((b: { id: number }) => b.id === single.id)).toMatchObject({
+    room: "E2E-List",
+    status: "confirmed",
+    seriesId: null,
+  });
+});
+
+test("POST /api/bookings rejects invalid input with 400",async ({ request }) => {
   const res = await request.post("/api/bookings", {
     data: booking("E2E-Invalid", "2027-03-01T09:00:00Z", "2027-03-01T17:15:00Z"),
   });
