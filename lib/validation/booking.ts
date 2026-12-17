@@ -8,43 +8,38 @@ export function isOnQuarterHour(date: Date): boolean {
   return date.getTime() % SLOT_MS === 0;
 }
 
+// Field rules shared by single bookings and a series' first occurrence.
+export const bookingFields = {
+  guestName: z.string().trim().min(1, "Guest name is required").max(100),
+  room: z.string().trim().min(1, "Room is required").max(50),
+  startsAt: z.coerce.date(),
+  endsAt: z.coerce.date(),
+};
+
+// Time checks shared by single bookings and series: 15-minute boundaries,
+// `endsAt` after `startsAt`, at most 8 hours long.
+export function checkBookingTimes(
+  b: { startsAt: Date; endsAt: Date },
+  ctx: z.RefinementCtx,
+): void {
+  const fail = (message: string, field: "startsAt" | "endsAt") => {
+    ctx.addIssue({ code: "custom", message, path: [field] });
+  };
+  if (!isOnQuarterHour(b.startsAt)) {
+    fail("Start time must fall on a 15-minute boundary", "startsAt");
+  }
+  if (!isOnQuarterHour(b.endsAt)) {
+    fail("End time must fall on a 15-minute boundary", "endsAt");
+  }
+  if (b.endsAt <= b.startsAt) {
+    fail("End time must be after start time", "endsAt");
+  } else if (b.endsAt.getTime() - b.startsAt.getTime() > MAX_BOOKING_MS) {
+    fail("A booking may last at most 8 hours", "endsAt");
+  }
+}
+
 // Validation happens at the API boundary with zod (ADR-003).
-export const bookingInputSchema = z
-  .object({
-    guestName: z.string().trim().min(1, "Guest name is required").max(100),
-    room: z.string().trim().min(1, "Room is required").max(50),
-    startsAt: z.coerce.date(),
-    endsAt: z.coerce.date(),
-  })
-  .superRefine((b, ctx) => {
-    if (!isOnQuarterHour(b.startsAt)) {
-      ctx.addIssue({
-        code: "custom",
-        message: "Start time must fall on a 15-minute boundary",
-        path: ["startsAt"],
-      });
-    }
-    if (!isOnQuarterHour(b.endsAt)) {
-      ctx.addIssue({
-        code: "custom",
-        message: "End time must fall on a 15-minute boundary",
-        path: ["endsAt"],
-      });
-    }
-    if (b.endsAt <= b.startsAt) {
-      ctx.addIssue({
-        code: "custom",
-        message: "End time must be after start time",
-        path: ["endsAt"],
-      });
-    } else if (b.endsAt.getTime() - b.startsAt.getTime() > MAX_BOOKING_MS) {
-      ctx.addIssue({
-        code: "custom",
-        message: "A booking may last at most 8 hours",
-        path: ["endsAt"],
-      });
-    }
-  });
+export const bookingInputSchema = z.object(bookingFields).superRefine(checkBookingTimes);
 
 export type BookingInput = z.infer<typeof bookingInputSchema>;
 
