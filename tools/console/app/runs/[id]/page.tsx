@@ -39,9 +39,9 @@ export default function RunPage() {
       </div>
 
       <section className="card" style={{ overflow: "hidden" }}>
-        <div style={{ padding: "16px 22px", background: ROLE_COLORS[run.role] ?? "var(--yellow)", borderBottom: "3px solid var(--ink)", display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", justifyContent: "space-between" }}>
-          <h1 className="display" style={{ margin: 0, fontSize: 28 }}>
-            {run.role.toUpperCase()} · #{run.thread} · ROUND {run.round}{run.ciFix ? " · CI FIX" : ""}
+        <div style={{ padding: "16px 22px", background: ROLE_COLORS[run.role] ?? "var(--grey)", borderBottom: "var(--bw) solid var(--line)", display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", justifyContent: "space-between" }}>
+          <h1 className="display title-caps" style={{ margin: 0, fontSize: 28 }}>
+            {run.role} · #{run.thread} · round {run.round}{run.ciFix ? " · CI fix" : ""}
           </h1>
           <OutcomeChip run={run} />
         </div>
@@ -65,8 +65,8 @@ export default function RunPage() {
 
       <div className="row">
         <div className="grow" style={{ display: "flex", flexDirection: "column", gap: 28 }}>
-          <section className="card card-pad" style={{ background: "var(--ink)", color: "var(--paper)", boxShadow: "6px 6px 0 var(--yellow)" }}>
-            <h2 className="section-title" style={{ color: "var(--yellow)", fontSize: 20 }}>Why this ran</h2>
+          <section className="card card-pad panel-strong">
+            <h2 className="section-title" style={{ fontSize: 20 }}>Why this ran</h2>
             {decision ? (
               <div style={{ display: "grid", gridTemplateColumns: "90px 1fr", gap: "6px 12px", fontSize: 14 }}>
                 <Field label="Event"><span className="mono" style={{ fontSize: 12 }}>{decision.event ?? "—"}</span></Field>
@@ -82,12 +82,14 @@ export default function RunPage() {
           <section className="card card-pad">
             <h2 className="section-title" style={{ fontSize: 20 }}>What the agent reported</h2>
             {summaryOf(rec) ? <p style={{ margin: 0, lineHeight: 1.55 }}>{summaryOf(rec)}</p> : <div className="empty">No report.</div>}
-            {Object.keys(report).filter((k) => k !== "summary").length > 0 && (
+            {Object.keys(report).filter((k) => k !== "summary" && k !== "self_review").length > 0 && (
               <p className="mono" style={{ fontSize: 12, margin: "10px 0 0" }}>
-                {Object.entries(report).filter(([k]) => k !== "summary").map(([k, v]) => `${k}: ${String(v)}`).join(" · ")}
+                {Object.entries(report).filter(([k]) => k !== "summary" && k !== "self_review").map(([k, v]) => `${k}: ${String(v)}`).join(" · ")}
               </p>
             )}
           </section>
+
+          <SelfReview value={report.self_review} />
 
           <section className="card card-pad">
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", gap: 8 }}>
@@ -102,9 +104,9 @@ export default function RunPage() {
               <div className="empty">No trace for this run.</div>
             ) : (
               <>
-                <ol style={{ margin: 0, padding: 0, listStyle: "none", border: "3px solid var(--ink)" }}>
+                <ol style={{ margin: 0, padding: 0, listStyle: "none", border: "var(--bw) solid var(--line)", borderRadius: "var(--radius-sm)" }}>
                   {traceSteps.map((s) => (
-                    <li key={s.n} style={{ display: "grid", gridTemplateColumns: "36px 110px 1fr", gap: 8, padding: "7px 10px", borderBottom: "2px solid var(--ink)", background: s.isError ? "var(--pink-soft)" : "var(--white)", fontSize: 13 }}>
+                    <li key={s.n} style={{ display: "grid", gridTemplateColumns: "36px 110px 1fr", gap: 8, padding: "7px 10px", borderBottom: "var(--bw-sm) solid var(--line)", background: s.isError ? "var(--pink-soft)" : "var(--white)", fontSize: 13 }}>
                       <span className="mono" style={{ fontWeight: 700 }}>{s.n}</span>
                       <strong>{s.tool}{s.isError ? " ✗" : ""}</strong>
                       <span className="mono" style={{ fontSize: 12, overflowWrap: "anywhere" }}>{s.summary}</span>
@@ -128,7 +130,7 @@ export default function RunPage() {
               <div key={i} style={{ display: "grid", gridTemplateColumns: "1fr 90px 52px", gap: 8, alignItems: "center", fontSize: 12 }}>
                 <span style={{ fontWeight: 700, opacity: s.conclusion === "skipped" ? 0.45 : 1 }}>{s.name}</span>
                 <div className="bar">
-                  <div style={{ width: `${((s.seconds ?? 0) / maxSec) * 100}%`, background: s.conclusion === "failure" ? "var(--pink)" : s.name === "Run Claude" ? "var(--yellow)" : "var(--ink)" }} />
+                  <div style={{ width: `${((s.seconds ?? 0) / maxSec) * 100}%`, background: s.conclusion === "failure" ? "var(--pink)" : s.name === "Run Claude" ? "var(--blue)" : "var(--ink)" }} />
                 </div>
                 <span className="mono" style={{ textAlign: "right" }}>{s.conclusion === "skipped" ? "skip" : formatDuration(s.seconds)}</span>
               </div>
@@ -137,5 +139,34 @@ export default function RunPage() {
         </section>
       </div>
     </div>
+  );
+}
+
+type SelfReviewReport = { passes?: number; fixed?: string[]; dismissed?: { finding?: string; why?: string }[]; open?: string[] };
+
+/** The role's fresh-eye self-review before it handed off (see the contract's run record). */
+function SelfReview({ value }: { value: unknown }) {
+  if (!value || typeof value !== "object") return null;
+  const sr = value as SelfReviewReport;
+  const fixed = Array.isArray(sr.fixed) ? sr.fixed : [];
+  const dismissed = Array.isArray(sr.dismissed) ? sr.dismissed : [];
+  const open = Array.isArray(sr.open) ? sr.open : [];
+  const list = (title: string, items: React.ReactNode[], bg: string) =>
+    items.length > 0 && (
+      <div style={{ marginTop: 12 }}>
+        <span className="chip" style={{ background: bg }}>{title} · {items.length}</span>
+        <ul style={{ margin: "8px 0 0", paddingLeft: 20, fontSize: 13, lineHeight: 1.5 }}>{items.map((t, i) => <li key={i}>{t}</li>)}</ul>
+      </div>
+    );
+  return (
+    <section className="card card-pad">
+      <h2 className="section-title" style={{ fontSize: 20 }}>Self-review</h2>
+      <p style={{ margin: 0, fontSize: 13 }}>
+        {sr.passes ?? 0} pass{sr.passes === 1 ? "" : "es"} by a fresh reviewer before handing off · {fixed.length} fixed · {dismissed.length} dismissed · {open.length} open
+      </p>
+      {list("Fixed", fixed, "var(--green-soft)")}
+      {list("Dismissed", dismissed.map((d) => <><strong>{d.finding}</strong>: {d.why}</>), "var(--cream)")}
+      {list("Open for a person", open, "var(--pink-soft)")}
+    </section>
   );
 }

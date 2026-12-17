@@ -9,7 +9,7 @@ export function SourceBadge() {
   const live = data.source === "github";
   return (
     <>
-      <span className="mono" style={{ fontSize: 12, fontWeight: 700, background: "var(--white)", border: "2px solid var(--ink)", padding: "3px 8px" }}>
+      <span className="mono" style={{ fontSize: 12, fontWeight: 700, background: "var(--white)", color: "var(--ink)", border: "var(--bw-sm) solid var(--line-strong)", borderRadius: "var(--radius-sm)", padding: "3px 8px" }}>
         {data.repo}
       </span>
       <span className="chip" style={{ background: live ? "var(--green)" : "var(--white)" }} title={live ? "Live data from GitHub" : "Captured demo data"}>

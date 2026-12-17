@@ -26,7 +26,7 @@ function Health({ runs }: { runs: AgentRun[] }) {
         const resumed = rs.filter((r) => r.record?.session === "resumed").length;
         return (
           <div key={role} className="card" style={{ flex: "1 1 240px" }}>
-            <div className="display" style={{ padding: "6px 12px", background: ROLE_COLORS[role], borderBottom: "3px solid var(--ink)" }}>{role.toUpperCase()}</div>
+            <div className="display caps" style={{ padding: "6px 12px", background: ROLE_COLORS[role], borderBottom: "var(--bw) solid var(--line)" }}>{role}</div>
             <div style={{ padding: 12, fontSize: 13, lineHeight: 1.7 }}>
               <div className="display" style={{ fontSize: 30 }}>{rs.length ? Math.round((ok / rs.length) * 100) : 0}%</div>
               <div>finished without a stop · {rs.length} runs</div>
@@ -80,7 +80,7 @@ export default function Runs() {
                 aria-pressed={role === r}
                 onClick={() => setRole(r)}
                 className="mono"
-                style={{ minHeight: 36, padding: "0 12px", border: "2px solid var(--ink)", fontWeight: 700, fontSize: 12, cursor: "pointer", background: role === r ? (ROLE_COLORS[r] ?? "var(--yellow)") : "var(--white)", boxShadow: role === r ? "3px 3px 0 var(--ink)" : "none" }}
+                style={{ minHeight: 36, padding: "0 12px", border: "var(--bw-sm) solid var(--line-strong)", borderRadius: "var(--radius-sm)", fontWeight: 700, fontSize: 12, cursor: "pointer", background: role === r ? (ROLE_COLORS[r] ?? "var(--grey)") : "var(--white)", boxShadow: role === r ? "var(--shadow-sm)" : "none" }}
               >
                 {r}
               </button>

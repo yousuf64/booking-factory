@@ -57,10 +57,42 @@ Setup: `docs/factory-setup.md`.
 | ticket PR **merged** into `feature/<brief>` | anyone | ticket branch `factory/<n>` | close the ticket (`factory:done`); start tickets whose dependencies are now all closed; after the last one, open the **feature PR** `feature/<brief>` → `main` (`Closes #<brief>`) |
 | review **approved** by the reviewer bot on a PR into `feature/*` | reviewer bot | on the PR head | up to date: **the factory merges it** (squash); behind: update the PR from its base first (conflict → **coder** resolves) |
 | CI green after only GitHub-made merges (committer `web-flow`) since the reviewer's verdict | | | no new review: PR into `feature/*` → merge; PR into `main` with `factory:approved` → nothing |
-| CI on a **push** to `feature/*` | | red | brief gets `needs-human`; no more tickets start |
+| CI on a **push** to `feature/*` | | red | see *Post-merge red* below; the brief gets `factory:ci-red` and no more tickets start |
+| CI on a **push** to `feature/*` | | green, brief has `factory:ci-red` | remove `factory:ci-red`; start ready tickets again |
+
+### Post-merge red (CI on a push to `main` or `feature/*`)
+
+No PR owns a branch that goes red after a merge, so the router triages it by fixed rules (no agent reads the logs to decide):
+
+| Event | Condition | Action |
+|---|---|---|
+| CI **failure** on a push, attempt 1 | | rerun the failed jobs once |
+| CI **success**, attempt 2+ | | a **flake**: open a "Flaky CI" issue (`factory:crew`, marker `factory-ci-flake: run-<id>`); no code changes. A person labels it `factory:ready` to have it fixed |
+| CI **failure**, attempt 2+ | the commit is the merge of a factory ticket's PR (`factory/<t>`), the previous push CI on the branch was green | open a **CI fix** issue (`factory:ci-fix`, markers `factory-ci-red: <branch>@<sha>` and `factory-ci-fix: base=<branch> from=<t>`) and start **coder** r1 (`ci_red_branch`) on it, resuming ticket #<t>'s coder session. The fix PR goes into the red branch and follows the normal ticket path |
+| CI **failure**, attempt 2+ | not a factory ticket's merge (a person's push, a feature PR into `main`) | open an issue for a person (`factory:needs-human`) |
+| CI **failure**, attempt 2+ | the branch was already red before this push | nothing, unless this push was the CI fix itself: then the fix issue gets `needs-human` |
+
+The runner takes a CI fix's base branch from the router's marker, and only on an issue opened by `github-actions[bot]` with `factory:ci-fix`.
+
+## Crew (standing agents)
+
+Crew agents run on a schedule (or by hand), not on a ticket: `factory-crew.yml` checks the `crew` section of `.factory/config.yml` (from `main`) and the pause switch, makes sure the agent's **home issue** exists (`factory:crew-home`, opened by the workflow), applies limits that span runs, and dispatches the agent to `factory-agent.yml` with the home issue as its thread. Crew runs start fresh (no session resume). They use the designer app's identity.
+
+| Agent | When | Level | What it may do | What the workflow does with it |
+|---|---|---|---|---|
+| **gardener** | nightly | `observe` | read only (no file tools; `git log/show/grep`, `gh issue/pr list`) | files each finding as an issue (`factory:crew`, marker `factory-crew: gardener/<key>`), at most `max_issues` per run, never a key filed before (open or closed) |
+| **scribe** | weekly | `propose` | write `docs/releases/` only; push `crew/release-notes-<date>`, open a PR into `main` | not started while `max_open_prs` notes PRs are open |
+
+- **Observe** agents report findings in their structured output; they never create issues themselves. A crew issue does nothing until a person labels it `factory:ready` (then it is an ordinary ticket).
+- **Propose** agents open a PR; a person reviews and merges it (branch protection). The router ignores `crew/*` branches.
+- Every crew run posts a short log on its home issue (outcome, summary, issues filed, duplicates, over the limit, PR opened). A stopped crew run gets `needs-human` on the home issue like any thread.
 | CI green on the feature PR | | | **reviewer** on the brief's thread: the **final pass** (spec requirement table, cross-ticket consistency) |
 | final pass approves / requests changes | reviewer bot | | `factory:approved` on the brief (a person reviews and merges into `main`) / the **brief's coder** fixes on `feature/<brief>` (rounds and limit as for tickets) |
 
+| PR **merged into `main`** from `factory/<n>` | | | ticket: `factory:done`, stage/approved labels cleared, closed. If it belongs to a brief **without** a feature branch (one ticket) and all the brief's tickets are now closed: the brief too, with a comment |
+| feature PR **merged into `main`** | | | the brief: `factory:done`, stage/build/planned/approved labels cleared, closed |
+
+- **One-ticket briefs:** no feature branch; the ticket's PR goes into `main` (the reviewer also checks it against the spec), and the brief is done when it merges. The planner uses the fewest tickets, 1–6.
 - Dependencies come from the plan's front matter on `main` and the tickets' `factory-plan` markers, never from free text.
 - Branch and base are decided by the agent workflow from GitHub facts: the brief's own thread works on `feature/<brief>` (into `main`); a ticket of a brief whose feature branch exists works on `factory/<n>` into `feature/<brief>`; one-ticket briefs and plain tickets go into `main`. The guard and secret scan compare against that base.
 - Merges, PR updates and the feature PR use the coder app's token (events made with `GITHUB_TOKEN` trigger no workflows).
@@ -136,6 +168,7 @@ Name `factory-run-<thread>-<role>-<run_id>` · `record.json`:
 - `outcome`: `ok` | `stopped` | `skipped` (stale commit or no PR)
 - `failure` (when stopped): `setup` | `blocked` | `no_push` | `no_pr` | `no_review` | `no_questions` | `facts_unavailable` | `guard_violation` | `max_turns` | `error`
 - `report`: the agent's structured output (coder, architect, planner: `outcome` pushed/no_change/blocked, `blocked_reason`, `summary`; spec: the same plus outcome `questions` with a `questions` count; reviewer: `blocking`, `summary`)
+- `report.self_review` (coder and planner; more roles to follow): `{passes, fixed: [...], dismissed: [{finding, why}], open: [...]}`, the role's own fresh-eye review before it handed off.
 - A spec run that reports `questions` must have commented on the brief (else `no_questions`); it ends `ok` and the workflow adds `factory:needs-answers`.
 
 ## Trace (artifact)
@@ -160,6 +193,7 @@ One file per role, `.claude/agents/<role>.md`, usable as a local Claude Code sub
 ## Safety nets
 
 - **Guard hook** (`.factory/hooks/guard.sh`, PreToolUse on Edit/Write): blocks edits to `.github/`, `.claude/`, `.factory/` (except notes) and the dependency files, and any path with `..`. Roles with `write_paths` may only change files under those paths.
+- **Self-review** (coder, planner): before pushing, the role starts a fresh `general-purpose` subagent (its only allowed subagent type: `Agent(general-purpose)`), gives it the source of truth, the changes and how to test, fixes valid findings and dismisses the rest with a reason, at most two passes. The runner sets `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`, so subagents run in the foreground and the role waits for them (parallel subagents still work). A subagent inherits the role's permissions, so the guard hook (which now also sees `Bash`) **blocks any change by a subagent** (a call with `agent_id` set): edits, writes, `git add/commit/push/…`, any `gh pr|issue|api|…`.
 - **Guard check** after every run: the same rules on the branch's diff against `main` (what the PR would change; main's own changes merged into the branch don't count), plus a secret scan. A violation stops the ticket.
 - **Fact check** after every run: the agent's report against GitHub (pushed → head changed and a PR exists; reviewed → a review by the reviewer bot on the requested commit).
 - **Watchdog** (`factory-watchdog.yml`): agent runs that failed or were cancelled without recording themselves → `needs-human`.

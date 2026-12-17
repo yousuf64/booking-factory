@@ -4,11 +4,11 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 import { useJson } from "@/components/use-json";
 import { ErrorBox, Loading, ROLE_COLORS, StageChip, TURN_STYLE, TurnButton, time } from "@/components/ui";
-import { isBrief, yourTurn } from "@/lib/data/derive.ts";
+import { isBrief, isFeatureBranch, yourTurn } from "@/lib/data/derive.ts";
 import type { DocFile, Snapshot, ThreadView, Ticket, TimelineEvent } from "@/lib/data/types.ts";
 
 function actorStyle(e: TimelineEvent, bots: Snapshot["bots"] | undefined): { label: string; bg: string; fg: string } {
-  if (e.kind === "route") return { label: "router", bg: "var(--ink)", fg: "var(--yellow)" };
+  if (e.kind === "route") return { label: "router", bg: "var(--grey)", fg: "var(--ink)" };
   if (e.kind === "ci") return { label: "CI", bg: "var(--green-soft)", fg: "var(--ink)" };
   if (e.kind === "agent") return { label: e.actor, bg: ROLE_COLORS[e.actor] ?? "var(--white)", fg: "var(--ink)" };
   if (bots && e.actor === bots.coder) return { label: "coder bot", bg: "var(--blue)", fg: "var(--ink)" };
@@ -95,7 +95,7 @@ export default function ThreadPage() {
         <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
           <StageChip stage={ticket.stage} />
           <span className="mono" style={{ fontWeight: 700, fontSize: 13 }}>
-            {brief ? "Brief " : ""}#{ticket.number}{ticket.pr ? ` · ${brief ? "design " : ""}PR #${ticket.pr.number}` : ""}
+            {brief ? "Brief " : ""}#{ticket.number}{ticket.pr ? ` · ${brief ? (isFeatureBranch(ticket.pr.headRef) ? "feature " : "design ") : ""}PR #${ticket.pr.number}` : ""}
           </span>
           {ticket.brief && (
             <Link href={`/threads/${ticket.brief}`} className="chip" style={{ background: "var(--purple)", textDecoration: "none" }}>
@@ -103,11 +103,11 @@ export default function ThreadPage() {
             </Link>
           )}
         </div>
-        <h1 className="display" style={{ margin: "12px 0 0", fontSize: 40, lineHeight: 1.05 }}>{ticket.title.toUpperCase()}</h1>
+        <h1 className="display title-caps" style={{ margin: "12px 0 0", fontSize: 36, lineHeight: 1.1 }}>{ticket.title}</h1>
       </div>
 
       {turn && (
-        <section role="status" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "10px 16px", padding: "14px 16px", border: "3px solid var(--ink)", boxShadow: "6px 6px 0 var(--ink)", background: TURN_STYLE[turn.kind].row }}>
+        <section role="status" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "10px 16px", padding: "14px 16px", border: "var(--bw) solid var(--line)", borderRadius: "var(--radius-sm)", boxShadow: "var(--shadow)", background: TURN_STYLE[turn.kind].row }}>
           <span className="chip" style={{ background: TURN_STYLE[turn.kind].bg }}>● Your turn · {TURN_STYLE[turn.kind].chip}</span>
           <strong style={{ flex: "1 1 300px", fontSize: 15 }}>{turn.text}</strong>
           {turn.kind !== "needs_human" && <TurnButton turn={turn} />}
@@ -126,7 +126,7 @@ export default function ThreadPage() {
           {events.length === 0 ? (
             <div className="empty">Nothing has happened on this {brief ? "brief" : "ticket"} yet.</div>
           ) : (
-            <ol style={{ margin: 0, padding: 0, listStyle: "none", border: "3px solid var(--ink)" }}>
+            <ol style={{ margin: 0, padding: 0, listStyle: "none", border: "var(--bw) solid var(--line)", borderRadius: "var(--radius-sm)" }}>
               {events.map((e, i) => {
                 const a = actorStyle(e, bots);
                 const body = (
@@ -140,7 +140,7 @@ export default function ThreadPage() {
                   </>
                 );
                 return (
-                  <li key={i} style={{ display: "grid", gridTemplateColumns: "108px 132px 1fr", gap: 10, padding: "8px 12px", borderBottom: "2px solid var(--ink)", background: e.kind === "route" ? "var(--cream)" : TONE_ROW[e.tone ?? "info"], fontSize: 13, lineHeight: 1.4, alignItems: "start" }}>
+                  <li key={i} style={{ display: "grid", gridTemplateColumns: "108px 132px 1fr", gap: 10, padding: "8px 12px", borderBottom: "var(--bw-sm) solid var(--line)", background: e.kind === "route" ? "var(--cream)" : TONE_ROW[e.tone ?? "info"], fontSize: 13, lineHeight: 1.4, alignItems: "start" }}>
                     <span className="mono" style={{ fontWeight: 700, fontSize: 12 }}>{time(e.at)}</span>
                     <span><span className="chip" style={{ background: a.bg, color: a.fg }}>{a.label}</span></span>
                     <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>
@@ -159,8 +159,8 @@ export default function ThreadPage() {
         </section>
 
         <aside className="side" style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-          <section className="card card-pad" style={{ background: "var(--ink)", color: "var(--paper)", boxShadow: "6px 6px 0 var(--yellow)" }}>
-            <h2 className="section-title" style={{ color: "var(--yellow)", fontSize: 18 }}>State now</h2>
+          <section className="card card-pad panel-strong">
+            <h2 className="section-title" style={{ fontSize: 18 }}>State now</h2>
             <div style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: "8px 12px", fontSize: 13 }}>
               <span>Stage</span><strong>{ticket.stage.replace("_", " ")}</strong>
               <span>Labels</span><strong style={{ textAlign: "right" }}>{ticket.labels.join(", ") || "none"}</strong>
