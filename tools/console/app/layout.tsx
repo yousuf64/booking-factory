@@ -15,16 +15,21 @@ export const metadata: Metadata = {
   description: "Read-only view of the agentic software factory",
 };
 
+// Visual theme: "toned" (default, neo-brutalism with the volume down), "brutal" (full strength)
+// or "calm" (conventional). Set FACTORY_THEME in tools/console/.env.local and rebuild.
+const THEMES = ["toned", "brutal", "calm"] as const;
+const theme = THEMES.find((t) => t === process.env.FACTORY_THEME) ?? "toned";
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${archivo.variable} ${grotesk.variable} ${mono.variable}`}>
+    <html lang="en" data-theme={theme} className={`${archivo.variable} ${grotesk.variable} ${mono.variable}`}>
       <body>
         <RefreshProvider>
           <header className="header">
             <div className="wrap">
               <Link href="/" className="brand">
                 <span className="brand-mark">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FFD23F" strokeWidth="2.5" aria-hidden="true">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
                     <path d="M3 21V10l6 4V10l6 4V4h6v17z" />
                   </svg>
                 </span>

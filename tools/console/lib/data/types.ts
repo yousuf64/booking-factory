@@ -2,6 +2,7 @@
 // unknown values: the factory will grow new outcomes and failure categories.
 
 export type Stage =
+  | "proposed" // filed by the crew (or the router's CI watch), waiting for a person to pick it up
   | "planned"
   | "ready"
   | "building"
@@ -122,6 +123,8 @@ export interface Ticket {
   number: number;
   /** "brief" for issues labeled factory:brief; missing in older demo data (= ticket). */
   kind?: "ticket" | "brief";
+  /** Filed by a crew agent ("gardener") or the router's CI watch ("ci"). */
+  crew?: string;
   /** For tickets created from a plan: the brief they came from. */
   brief?: number;
   /** For briefs: the tickets their merged plan created. */
@@ -148,6 +151,43 @@ export interface Snapshot {
   agentRuns: AgentRun[];
   routerRuns: RouterRun[];
   ciRuns: WorkflowRun[];
+  /** Standing agents (missing in older demo data). */
+  crew?: CrewView;
+}
+
+export interface CrewAgent {
+  role: string;
+  name: string;
+  /** "router" for the CI watch built into the router: no agent, no config, always on. */
+  kind: "agent" | "router";
+  enabled: boolean;
+  level: string;
+  when: string;
+  does: string;
+  limits: string[];
+  home?: { number: number; url: string };
+  lastRun?: { runId: number; url: string; status: string; conclusion: string | null; outcome?: string; failure?: string | null; at: string; summary: string; filed: number[] };
+  runs: number;
+  /** Issues and PRs it filed in the last 7 days. */
+  week: number;
+  openPr?: { number: number; title: string; url: string };
+  needsHuman: boolean;
+}
+
+export interface CrewItem {
+  at: string;
+  role: string;
+  kind: "issue" | "pr";
+  number: number;
+  title: string;
+  url: string;
+  state: string;
+  labels: string[];
+}
+
+export interface CrewView {
+  agents: CrewAgent[];
+  feed: CrewItem[];
 }
 
 export interface Bots {

@@ -7,7 +7,7 @@ maxTurns: 40
 tools: Read, Glob, Grep, Edit, Write, MultiEdit, Bash, StructuredOutput
 hooks:
   PreToolUse:
-    - matcher: "Edit|Write|MultiEdit"
+    - matcher: "Edit|Write|MultiEdit|NotebookEdit|Bash"
       hooks:
         - type: command
           command: "$CLAUDE_PROJECT_DIR/.factory/hooks/guard.sh"

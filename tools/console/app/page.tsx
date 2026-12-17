@@ -31,13 +31,13 @@ const STALLED_STYLE = { chip: "Stalled?", bg: "var(--ink)", row: "var(--white)" 
 function PipelineRow({ title, stages, tickets }: { title: string; stages: { stage: Ticket["stage"]; label: string }[]; tickets: Ticket[] }) {
   return (
     <div>
-      <div style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", margin: "0 0 8px" }}>{title}</div>
+      <div className="caps" style={{ fontSize: 12, fontWeight: 700, margin: "0 0 8px" }}>{title}</div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 12 }}>
         {stages.map((s) => {
           const n = tickets.filter((t) => t.stage === s.stage).length;
           return (
-            <Link key={s.stage} href="/board" style={{ textDecoration: "none", padding: 12, border: "3px solid var(--ink)", background: stageColor(s.stage) }}>
-              <div style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase" }}>{s.label}</div>
+            <Link key={s.stage} href="/board" style={{ textDecoration: "none", padding: 12, border: "var(--bw) solid var(--line)", borderRadius: "var(--radius-sm)", background: n ? stageColor(s.stage) : "var(--white)" }}>
+              <div className="caps" style={{ fontSize: 12, fontWeight: 700 }}>{s.label}</div>
               <div className="display" style={{ fontSize: 34, lineHeight: 1.1 }}>{n}</div>
             </Link>
           );
@@ -64,7 +64,7 @@ export default function Overview() {
         <div className="card card-pad grow">
           <h2 className="section-title">
             Needs you{" "}
-            <span style={{ background: items.length ? "var(--pink)" : "var(--green)", border: "3px solid var(--ink)", padding: "0 10px" }}>{items.length}</span>
+            <span style={{ background: items.length ? "var(--yellow)" : "var(--green-soft)", border: "var(--bw) solid var(--line)", borderRadius: "var(--radius-sm)", padding: "0 10px" }}>{items.length}</span>
           </h2>
           {items.length === 0 ? (
             <div className="empty">Nothing needs you right now. Everything is either moving or done.</div>
@@ -74,8 +74,8 @@ export default function Overview() {
                 const stalled = i.turn.kind === "stalled";
                 const k = i.turn.kind === "stalled" ? STALLED_STYLE : TURN_STYLE[i.turn.kind];
                 return (
-                  <div key={`${i.turn.kind}-${i.ticket.number}`} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "10px 16px", padding: "14px 16px", border: `3px ${stalled ? "dashed" : "solid"} var(--ink)`, background: k.row }}>
-                    <span className="chip" style={{ background: k.bg, color: stalled ? "var(--yellow)" : "var(--ink)" }}>{k.chip}</span>
+                  <div key={`${i.turn.kind}-${i.ticket.number}`} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "10px 16px", padding: "14px 16px", border: `var(--bw) ${stalled ? "dashed" : "solid"} var(--line)`, background: k.row }}>
+                    <span className="chip" style={{ background: k.bg, color: stalled ? "var(--white)" : "var(--ink)" }}>{k.chip}</span>
                     <div style={{ flex: "1 1 300px", minWidth: 0 }}>
                       <div style={{ fontWeight: 700, fontSize: 16 }}>
                         <Link href={`/threads/${i.ticket.number}`}>#{i.ticket.number}</Link> · {isBrief(i.ticket) ? "Brief: " : ""}{i.ticket.title}
@@ -97,7 +97,7 @@ export default function Overview() {
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
               {active.map((r) => (
-                <Link key={r.runId} href={`/runs/${r.runId}`} style={{ textDecoration: "none", display: "flex", flexDirection: "column", gap: 4, padding: 12, border: "3px solid var(--ink)", background: "var(--white)" }}>
+                <Link key={r.runId} href={`/runs/${r.runId}`} style={{ textDecoration: "none", display: "flex", flexDirection: "column", gap: 4, padding: 12, border: "var(--bw) solid var(--line)", borderRadius: "var(--radius-sm)", background: "var(--white)" }}>
                   <span style={{ display: "flex", gap: 8, alignItems: "center" }}>
                     <RoleChip role={r.role} />
                     <strong>#{r.thread} · round {r.round}{r.ciFix ? " · CI fix" : ""}</strong>

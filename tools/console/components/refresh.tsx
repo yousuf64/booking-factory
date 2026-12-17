@@ -86,8 +86,8 @@ export function RefreshControls() {
 
   return (
     <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
-      <span className="mono" style={{ fontSize: 12, fontWeight: 700 }}>
-        {lastUpdated ? `UPDATED ${ago(now - lastUpdated).toUpperCase()}` : "LOADING…"}
+      <span className="mono caps" style={{ fontSize: 12, fontWeight: 700 }}>
+        {lastUpdated ? `Updated ${ago(now - lastUpdated)}` : "Loading…"}
       </span>
       <button className="btn" onClick={refreshNow} type="button">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden="true">
@@ -96,8 +96,8 @@ export function RefreshControls() {
         </svg>
         Refresh
       </button>
-      <label htmlFor="auto-refresh" style={{ fontSize: 12, fontWeight: 700 }}>
-        AUTO
+      <label htmlFor="auto-refresh" className="caps" style={{ fontSize: 12, fontWeight: 700 }}>
+        Auto
       </label>
       <select id="auto-refresh" className="select" value={interval} onChange={(e) => setInterval(e.target.value)}>
         {OPTIONS.map(([v, l]) => (

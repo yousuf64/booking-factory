@@ -1,0 +1,86 @@
+# Crew: standing agents that run on a schedule (or by hand) and file work into the pipeline.
+# This workflow only decides whether a crew agent runs now; the agent itself runs in
+# factory-agent.yml like every role, with its home issue as its thread. Settings (on/off,
+# limits) are in the crew section of .factory/config.yml, always read from main.
+name: Factory crew
+run-name: "crew · ${{ inputs.role || (github.event.schedule == '0 16 * * 5' && 'scribe') || 'gardener' }}"
+
+on:
+  schedule:
+    - cron: "0 2 * * *"     # gardener, nightly
+    - cron: "0 16 * * 5"    # scribe, Fridays
+  workflow_dispatch:
+    inputs:
+      role:
+        description: Crew agent to run now
+        type: choice
+        options: [gardener, scribe]
+
+permissions:
+  contents: write   # POST /dispatches
+  issues: write     # home issues and their run log
+  pull-requests: read
+
+concurrency:
+  group: factory-crew-${{ inputs.role || github.event.schedule }}
+  cancel-in-progress: false
+
+jobs:
+  start:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      ROLE: ${{ inputs.role || (github.event.schedule == '0 16 * * 5' && 'scribe') || 'gardener' }}
+      PAUSED: ${{ vars.FACTORY_PAUSED == 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: |
+            .factory
+            .claude/agents
+
+      - name: Decide and start
+        run: |
+          say() { echo "$1"; echo "$1" >> "$GITHUB_STEP_SUMMARY"; }
+          C=.factory/config.yml
+          [ -f ".claude/agents/$ROLE.md" ] || { say "no role definition for $ROLE"; exit 1; }
+          [ "$(yq ".crew.$ROLE.enabled // false" $C)" = true ] || { say "$ROLE is off in the crew config: not started"; exit 0; }
+          [ "$PAUSED" = true ] && { say "factory is paused: $ROLE not started"; exit 0; }
+
+          # The home issue is the crew agent's thread: its runs, sessions and log live there.
+          MARK="factory-crew-home: $ROLE"
+          HOME_N=$(gh api "repos/$REPO/issues?state=open&labels=factory:crew-home&per_page=100" \
+            --jq "[.[] | select((.body // \"\") | contains(\"$MARK\")) | .number][0] // empty")
+          if [ -z "$HOME_N" ]; then
+            {
+              echo "Home of the **$ROLE** crew agent: $(yq ".crew.$ROLE.does" $C)"
+              echo
+              echo "Runs: $(yq ".crew.$ROLE.when" $C) · level: \`$(yq ".crew.$ROLE.level" $C)\`. Settings: \`.factory/config.yml\` (crew section). Each run posts a short log here."
+              echo
+              echo "Keep this issue open: if it is closed, the next run opens a new home."
+              echo
+              echo "<!-- $MARK -->"
+            } > "$RUNNER_TEMP/home.md"
+            URL=$(gh issue create --repo "$REPO" --label factory:crew-home --title "Crew: $ROLE" --body-file "$RUNNER_TEMP/home.md")
+            HOME_N=${URL##*/}
+            say "opened home issue #$HOME_N for $ROLE"
+          fi
+
+          # Limits that hold across runs.
+          if [ "$ROLE" = scribe ]; then
+            MAXP=$(yq '.crew.scribe.max_open_prs // 1' $C)
+            OPEN=$(gh pr list --repo "$REPO" --state open --json number,headRefName --jq '[.[] | select(.headRefName | startswith("crew/release-notes-")) | .number]')
+            if [ "$(jq length <<<"$OPEN")" -ge "$MAXP" ]; then
+              gh issue comment "$HOME_N" --repo "$REPO" --body "**Crew** · scribe skipped this week: release notes PR $(jq -r 'map("#\(.)") | join(", ")' <<<"$OPEN") is still open (limit: $MAXP). Merge or close it and the next run writes new notes." >/dev/null
+              say "scribe skipped: open notes PR $(jq -c . <<<"$OPEN")"; exit 0
+            fi
+          fi
+
+          TRIGGER=schedule; [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && TRIGGER=manual
+          gh api "repos/$REPO/dispatches" -f event_type=factory-agent \
+            -f "client_payload[role]=$ROLE" -f "client_payload[thread]=$HOME_N" -f "client_payload[round]=1" \
+            -f "client_payload[trigger]=$TRIGGER" -f "client_payload[route_run]=$GITHUB_RUN_ID"
+          say "→ dispatched $ROLE · #$HOME_N ($TRIGGER)"
