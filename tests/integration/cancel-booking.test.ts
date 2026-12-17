@@ -51,6 +51,29 @@ describe("cancelBooking", () => {
     expect(result).toEqual({ ok: false, error: "already_cancelled" });
   });
 
+  // The status check and the write are one conditional update, so two concurrent cancels
+  // can't both succeed. Repeat the race to rule out a lucky interleaving.
+  it("lets exactly one of two simultaneous cancels succeed", async () => {
+    for (let i = 0; i < 20; i++) {
+      await db.booking.deleteMany();
+      await db.series.deleteMany();
+      const created = await aBooking();
+
+      const results = await Promise.all([cancelBooking(created.id), cancelBooking(created.id)]);
+
+      const winners = results.filter((r) => r.ok);
+      const losers = results.filter((r) => !r.ok);
+      expect(winners).toHaveLength(1);
+      expect(losers).toEqual([{ ok: false, error: "already_cancelled" }]);
+      const winner = winners[0];
+      if (!winner?.ok) throw new Error("expected a winner");
+      expect(winner.booking.id).toBe(created.id);
+      expect(winner.booking.status).toBe("cancelled");
+      const stored = await db.booking.findUnique({ where: { id: created.id } });
+      expect(stored?.status).toBe("cancelled");
+    }
+  });
+
   it("leaves other bookings untouched", async () => {
     const a = await aBooking(9);
     const b = await aBooking(10);
