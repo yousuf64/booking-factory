@@ -10,7 +10,6 @@ A small room-booking app, built by an **agentic software factory** running on Gi
 
 ```bash
 npm install
-cp .env.example .env
 npm run db:push
 npm run dev
 ```
