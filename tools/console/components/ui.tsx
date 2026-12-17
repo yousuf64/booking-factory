@@ -9,6 +9,8 @@ export const ROLE_COLORS: Record<string, string> = {
   spec: "var(--purple)",
   architect: "var(--green)",
   planner: "var(--teal)",
+  gardener: "var(--green-soft)",
+  scribe: "var(--purple)",
 };
 
 export function RoleChip({ role }: { role: string }) {
@@ -25,6 +27,7 @@ const WAITING = "var(--white)";
 const AGENT = "var(--blue-soft)";
 const YOUR_TURN = "var(--yellow-soft)";
 const STAGE_COLORS: Record<Stage, string> = {
+  proposed: WAITING,
   planned: WAITING,
   ready: WAITING,
   waiting_ci: WAITING,

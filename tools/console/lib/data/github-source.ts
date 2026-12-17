@@ -3,6 +3,8 @@
 import { artifactFiles, fileAt, gh } from "./github.ts";
 import {
   briefOfBody,
+  crewOfBody,
+  parseCrewConfig,
   parseAgentTitle,
   secondsBetween,
   stageOf,
@@ -13,6 +15,9 @@ import {
 import type {
   AgentRun,
   Bots,
+  CrewAgent,
+  CrewItem,
+  CrewView,
   DocFile,
   FactorySource,
   PrInfo,
@@ -52,6 +57,7 @@ type GhIssue = {
   html_url: string;
   labels: GhLabel[];
   updated_at: string;
+  created_at?: string;
   body?: string | null;
   pull_request?: unknown;
 };
@@ -106,6 +112,91 @@ function firstLine(s: string | null | undefined, n = 140): string {
   return line.length > n ? `${line.slice(0, n - 1)}…` : line;
 }
 
+const WEEK_MS = 7 * 24 * 3600 * 1000;
+
+// The router's CI watch (post-merge red) files flakes and CI fixes like a crew agent would,
+// so it shows with the crew: no agent, no settings, always on.
+const CI_WATCH = {
+  role: "ci",
+  name: "CI watch",
+  level: "propose",
+  when: "on red CI after a merge (main, feature/*)",
+  does: "Built into the router: reruns the failed jobs once; a pass is a flake and gets an issue; a real break gets a CI-fix issue for the coder whose ticket caused it.",
+  limits: ["one rerun", "one fix per red streak", "never twice for the same commit"],
+};
+
+/** Crew agents from the config, their home issues, last runs, open PRs and what they filed. */
+function buildCrew(configYml: string | undefined, issues: GhIssue[], pulls: GhPull[], agentRuns: AgentRun[]): CrewView | undefined {
+  const config = configYml ? parseCrewConfig(configYml) : {};
+  const now = Date.now();
+  const labelsOf = (i: GhIssue) => i.labels.map((l) => l.name);
+  const feed: CrewItem[] = [];
+  for (const i of issues) {
+    if (i.pull_request) continue;
+    const labels = labelsOf(i);
+    const role = crewOfBody(i.body);
+    if (!role || !(labels.includes("factory:crew") || labels.includes("factory:ci-fix") || labels.includes("factory:needs-human"))) continue;
+    feed.push({ at: i.created_at ?? i.updated_at, role, kind: "issue", number: i.number, title: i.title, url: i.html_url, state: i.state, labels });
+  }
+  for (const p of pulls) {
+    if (!p.head.ref.startsWith("crew/release-notes-")) continue;
+    feed.push({ at: p.created_at, role: "scribe", kind: "pr", number: p.number, title: p.title, url: p.html_url, state: p.merged_at ? "merged" : p.state, labels: [] });
+  }
+  feed.sort((a, b) => b.at.localeCompare(a.at));
+
+  const agents: CrewAgent[] = Object.entries(config).map(([role, c]) => {
+    const home = issues.find(
+      (i) => !i.pull_request && i.state === "open" && labelsOf(i).includes("factory:crew-home") && (i.body ?? "").includes(`factory-crew-home: ${role}`),
+    );
+    const runs = agentRuns.filter((r) => r.role === role);
+    const last = runs[0];
+    const report = (last?.record?.report ?? {}) as Record<string, unknown>;
+    const crewFacts = (last?.record?.facts as { crew?: { filed?: { number: number }[] } } | undefined)?.crew;
+    const openPr = pulls.find((p) => p.state === "open" && role === "scribe" && p.head.ref.startsWith("crew/release-notes-"));
+    const limits = Object.entries(c)
+      .filter(([k]) => k.startsWith("max_"))
+      .map(([k, v]) => `${k.replace(/^max_/, "max ").replace(/_/g, " ")}: ${v}`);
+    return {
+      role,
+      name: role === "scribe" ? "Release scribe" : role.charAt(0).toUpperCase() + role.slice(1),
+      kind: "agent" as const,
+      enabled: c.enabled === "true",
+      level: c.level ?? "observe",
+      when: c.when ?? "",
+      does: c.does ?? "",
+      limits,
+      home: home ? { number: home.number, url: home.html_url } : undefined,
+      lastRun: last
+        ? {
+            runId: last.runId,
+            url: last.url,
+            status: last.status,
+            conclusion: last.conclusion,
+            outcome: last.record?.outcome,
+            failure: last.record?.failure ?? null,
+            at: last.createdAt,
+            summary: typeof report.summary === "string" ? report.summary : "",
+            filed: (crewFacts?.filed ?? []).map((f) => f.number),
+          }
+        : undefined,
+      runs: runs.length,
+      week: feed.filter((f) => f.role === role && now - Date.parse(f.at) < WEEK_MS).length,
+      openPr: openPr ? { number: openPr.number, title: openPr.title, url: openPr.html_url } : undefined,
+      needsHuman: Boolean(home && labelsOf(home).includes("factory:needs-human")),
+    };
+  });
+  if (agents.length === 0 && feed.length === 0) return undefined;
+  agents.push({
+    ...CI_WATCH,
+    kind: "router",
+    enabled: true,
+    runs: 0,
+    week: feed.filter((f) => f.role === "ci" && now - Date.parse(f.at) < WEEK_MS).length,
+    needsHuman: false,
+  });
+  return { agents, feed: feed.slice(0, 30) };
+}
+
 export class GitHubSource implements FactorySource {
   private snap?: { at: number; data: Snapshot };
   private repo: string;
@@ -142,11 +233,12 @@ export class GitHubSource implements FactorySource {
   async snapshot(opts?: { fresh?: boolean }): Promise<Snapshot> {
     if (!opts?.fresh && this.snap && Date.now() - this.snap.at < TTL_MS) return this.snap.data;
 
-    const [runsRes, artifacts, issues, pulls] = await Promise.all([
+    const [runsRes, artifacts, issues, pulls, configYml] = await Promise.all([
       gh<{ workflow_runs: GhRun[] }>(`/repos/${this.repo}/actions/runs?per_page=100`),
       this.artifactsByRun(),
       gh<GhIssue[]>(`/repos/${this.repo}/issues?state=all&per_page=100&sort=updated`),
       gh<GhPull[]>(`/repos/${this.repo}/pulls?state=all&per_page=100`),
+      fileAt(this.repo, ".factory/config.yml", "main").catch(() => undefined),
     ]);
     const runs = runsRes.workflow_runs;
 
@@ -183,8 +275,10 @@ export class GitHubSource implements FactorySource {
       }
     }
 
+    // A crew agent's home issue is its log, not work: it lives on the Crew page only.
+    const isHome = (i: GhIssue) => i.labels.some((l) => l.name === "factory:crew-home");
     const factoryIssues = issues.filter(
-      (i) => !i.pull_request && (i.labels.some((l) => l.name.startsWith("factory:")) || prByThread.has(i.number)),
+      (i) => !i.pull_request && !isHome(i) && (i.labels.some((l) => l.name.startsWith("factory:")) || prByThread.has(i.number)),
     );
 
     const tickets: Ticket[] = await Promise.all(
@@ -223,6 +317,7 @@ export class GitHubSource implements FactorySource {
           number: i.number,
           kind: brief ? ("brief" as const) : ("ticket" as const),
           brief: brief ? undefined : briefOfBody(i.body),
+          crew: crewOfBody(i.body),
           questions: asked
             ? {
                 count: typeof asked.report?.questions === "number" ? asked.report.questions : undefined,
@@ -263,6 +358,7 @@ export class GitHubSource implements FactorySource {
       agentRuns,
       routerRuns,
       ciRuns,
+      crew: buildCrew(configYml, issues, pulls, agentRuns),
     };
     this.snap = { at: Date.now(), data };
     return data;
